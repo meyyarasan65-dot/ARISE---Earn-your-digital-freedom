@@ -41,7 +41,8 @@ data class OverlayBlockPayload(
     val balanceSeconds: Int,
     val blockReason: BlockReason,
     val overridesUsedToday: Int,
-    val dailyOverrideLimit: Int
+    val dailyOverrideLimit: Int,
+    val studyTaskLabel: String? = null
 )
 
 @Singleton
@@ -112,6 +113,7 @@ class BlockOverlayManager @Inject constructor(
                             dailyOverrideLimit = activePayload.dailyOverrideLimit,
                             overrideError = overrideErrorState.value,
                             isSubmittingOverride = isSubmittingOverrideState.value,
+                            studyTaskLabel = activePayload.studyTaskLabel,
                             onStartWorkout = { openAriseTab(MainActivity.TAB_TRAIN) },
                             onStartFocus = { openAriseTab(MainActivity.TAB_FOCUS) },
                             onLeaveApp = { navigateHomeAndHide() },

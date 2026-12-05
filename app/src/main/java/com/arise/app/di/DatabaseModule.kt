@@ -7,6 +7,7 @@ import com.arise.app.data.db.dao.CreditLedgerDao
 import com.arise.app.data.db.dao.EnforcementDao
 import com.arise.app.data.db.dao.ExerciseDao
 import com.arise.app.data.db.dao.PersonalRecordDao
+import com.arise.app.data.db.dao.ProductivityDao
 import com.arise.app.data.db.dao.RoutineDao
 import com.arise.app.data.db.dao.WalletSettingsDao
 import com.arise.app.data.db.dao.WorkoutDao
@@ -31,7 +32,11 @@ object DatabaseModule {
             AriseDatabase::class.java,
             AriseDatabase.DATABASE_NAME
         )
-            .addMigrations(AriseDatabase.MIGRATION_1_2, AriseDatabase.MIGRATION_2_3)
+            .addMigrations(
+                AriseDatabase.MIGRATION_1_2,
+                AriseDatabase.MIGRATION_2_3,
+                AriseDatabase.MIGRATION_3_4
+            )
             .build()
     }
 
@@ -55,4 +60,7 @@ object DatabaseModule {
 
     @Provides
     fun provideEnforcementDao(database: AriseDatabase): EnforcementDao = database.enforcementDao()
+
+    @Provides
+    fun provideProductivityDao(database: AriseDatabase): ProductivityDao = database.productivityDao()
 }

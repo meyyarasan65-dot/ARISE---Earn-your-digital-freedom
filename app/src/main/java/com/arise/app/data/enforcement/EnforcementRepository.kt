@@ -326,6 +326,11 @@ class EnforcementRepository @Inject constructor(
             expirationMode = defaults.expirationMode,
             maxCarryOverSeconds = defaults.maxCarryOverSeconds,
             dailyOverrideLimit = defaults.dailyOverrideLimit,
+            focusReward25MinSeconds = defaults.focusReward25MinSeconds,
+            focusReward45MinSeconds = defaults.focusReward45MinSeconds,
+            focusReward50MinSeconds = defaults.focusReward50MinSeconds,
+            focusReward90MinSeconds = defaults.focusReward90MinSeconds,
+            focusCustomRewardPerMinuteSeconds = defaults.focusCustomRewardPerMinuteSeconds,
             lastReconciledDate = todayLocalDate().toString(),
             lastNinetyPercentAlertDate = null,
             lastExhaustedAlertDate = null

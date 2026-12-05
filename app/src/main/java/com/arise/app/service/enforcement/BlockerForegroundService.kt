@@ -22,14 +22,18 @@ import com.arise.app.core.time.MonotonicClock
 import com.arise.app.data.apps.InstalledAppsRepository
 import com.arise.app.data.blocker.BlockerPreferencesRepository
 import com.arise.app.data.enforcement.EnforcementRepository
+import com.arise.app.data.productivity.ProductivityRepository
 import com.arise.app.data.wallet.WalletRepository
 import com.arise.app.domain.blocker.AllowanceAlertEvaluator
+import com.arise.app.domain.blocker.BlockReason
 import com.arise.app.domain.blocker.BlockingPolicy
 import com.arise.app.domain.blocker.EnforcementEvaluationInput
 import com.arise.app.domain.blocker.EssentialWhitelist
 import com.arise.app.domain.blocker.ForegroundAppDetector
 import com.arise.app.domain.blocker.UsageSessionBuffer
 import com.arise.app.domain.model.BlockerConfig
+import com.arise.app.domain.model.FocusSession
+import com.arise.app.domain.model.FocusSessionStatus
 import com.arise.app.domain.model.RestrictedApp
 import com.arise.app.service.overlay.BlockOverlayManager
 import com.arise.app.service.overlay.OverlayBlockPayload
@@ -63,6 +67,7 @@ class BlockerForegroundService : Service() {
     @Inject lateinit var permissionHelper: PermissionHelper
     @Inject lateinit var walletRepository: WalletRepository
     @Inject lateinit var enforcementRepository: EnforcementRepository
+    @Inject lateinit var productivityRepository: ProductivityRepository
     @Inject lateinit var clock: MonotonicClock
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -73,6 +78,7 @@ class BlockerForegroundService : Service() {
     private var dynamicEssentialPackages: Set<String> = emptySet()
     @Volatile private var restrictedAppsByPackage: Map<String, RestrictedApp> = emptyMap()
     @Volatile private var studyWhitelistPackages: Set<String> = emptySet()
+    @Volatile private var activeStudySession: FocusSession? = null
 
     private val usageBuffer = UsageSessionBuffer()
     private val evaluateMutex = Mutex()
@@ -106,20 +112,25 @@ class BlockerForegroundService : Service() {
             combine(
                 preferencesRepository.config,
                 enforcementRepository.observeRestrictedApps(),
-                enforcementRepository.observeStudyWhitelist()
-            ) { config, restrictedList, studyList ->
-                Triple(config, restrictedList, studyList)
-            }.collect { (config, restrictedList, studyList) ->
-                restrictedAppsByPackage = restrictedList.associateBy { it.packageName }
-                studyWhitelistPackages = studyList.map { it.packageName }.toSet()
-                applyConfigState(config, triggerImmediateReconcile = true)
+                enforcementRepository.observeStudyWhitelist(),
+                productivityRepository.observeRunningFocusSession()
+            ) { config, restrictedList, studyList, runningFocus ->
+                ServiceObservedState(config, restrictedList, studyList, runningFocus)
+            }.collect { observed ->
+                restrictedAppsByPackage = observed.restrictedList.associateBy { it.packageName }
+                studyWhitelistPackages = observed.studyList.map { it.packageName }.toSet()
+                activeStudySession = observed.runningFocus?.takeIf { it.isStudyMode }
+                applyConfigState(observed.config, triggerImmediateReconcile = true)
             }
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val config = preferencesRepository.config.value
-        if (!config.isEnabled || !permissionHelper.snapshot().coreBlockingReady) {
+        val studyRunning = activeStudySession?.let {
+            it.isStudyMode && it.studyBlockedPackages.isNotEmpty()
+        } == true
+        if ((!config.isEnabled && !studyRunning) || !permissionHelper.snapshot().coreBlockingReady) {
             stopSelfCleanly()
             return START_NOT_STICKY
         }
@@ -163,15 +174,22 @@ class BlockerForegroundService : Service() {
         config: BlockerConfig,
         triggerImmediateReconcile: Boolean
     ) {
-        if (!config.isEnabled) {
+        val studySession = activeStudySession?.takeIf {
+            it.status == FocusSessionStatus.RUNNING &&
+                it.isStudyMode &&
+                it.studyBlockedPackages.isNotEmpty()
+        }
+        val studyActive = studySession != null
+        if (!config.isEnabled && !studyActive) {
             stopSelfCleanly()
             return
         }
 
         val screenOn = powerManager.isInteractive
         val restrictedCount = restrictedAppsByPackage.size
+        val hasAnyTarget = (config.isEnabled && restrictedCount > 0) || studyActive
         val shouldPoll = screenOn &&
-            restrictedCount > 0 &&
+            hasAnyTarget &&
             permissionHelper.hasUsageAccess() &&
             permissionHelper.hasOverlayPermission()
 
@@ -237,9 +255,16 @@ class BlockerForegroundService : Service() {
             return@withLock
         }
 
+        productivityRepository.reconcileActiveFocusIfExpired()
+        val studySession = activeStudySession?.takeIf {
+            it.status == FocusSessionStatus.RUNNING &&
+                it.isStudyMode &&
+                it.studyBlockedPackages.isNotEmpty()
+        }
+
         val config = preferencesRepository.config.value
         val restrictedMap = restrictedAppsByPackage
-        if (!config.isEnabled || restrictedMap.isEmpty()) {
+        if ((!config.isEnabled || restrictedMap.isEmpty()) && studySession == null) {
             blockOverlayManager.hide()
             return@withLock
         }
@@ -253,6 +278,10 @@ class BlockerForegroundService : Service() {
         val restrictedApp = if (!pkg.isNullOrBlank()) restrictedMap[pkg] else null
         val isEssentialOrStudy = pkg.isNullOrBlank() ||
             EssentialWhitelist.isEssential(pkg, dynamicEssentialPackages + studyWhitelistPackages)
+        val isBlockedByStudyMode = !pkg.isNullOrBlank() &&
+            studySession != null &&
+            pkg in studySession.studyBlockedPackages &&
+            !isEssentialOrStudy
 
         val settings = walletRepository.getSettings()
         val dbBalance = walletRepository.getBalanceSeconds()
@@ -268,10 +297,9 @@ class BlockerForegroundService : Service() {
             null
         }
 
-        // First update buffer if not currently blocked, or evaluate before accumulating?
-        // Accumulate elapsed foreground time from the previous poll on the currently open app first
-        // so that if credits hit zero on this tick, we flush the exact spent seconds and block now.
-        val isBillableCandidate = restrictedApp != null &&
+        val isBillableCandidate = config.isEnabled &&
+            !isBlockedByStudyMode &&
+            restrictedApp != null &&
             !isEssentialOrStudy &&
             (activeOverrideExpiry == null || nowElapsed >= activeOverrideExpiry)
 
@@ -295,6 +323,7 @@ class BlockerForegroundService : Service() {
                 foregroundPackage = pkg,
                 restrictedApp = restrictedApp,
                 isEssentialOrStudyWhitelisted = isEssentialOrStudy,
+                isBlockedByStudyMode = isBlockedByStudyMode,
                 effectiveBalanceSeconds = effectiveBalance,
                 effectiveSpentTodaySeconds = effectiveSpentToday,
                 effectiveAppSpentTodaySeconds = effectiveAppSpentToday,
@@ -313,6 +342,11 @@ class BlockerForegroundService : Service() {
             val updatedBalance = walletRepository.getBalanceSeconds()
             val updatedSpent = enforcementRepository.getSpentTodaySeconds()
             val (usedOverrides, overrideLimit) = enforcementRepository.getTodayOverrideQuota()
+            val studyTaskLabel = studySession?.let { s ->
+                val taskOrSubject = s.linkedTaskTitle ?: s.subjectTag.ifBlank { "Focus session" }
+                val remMin = (s.remainingSecondsAt(nowElapsed) + 59) / 60
+                "$taskOrSubject (${remMin}m left)"
+            }
 
             blockOverlayManager.show(
                 OverlayBlockPayload(
@@ -321,14 +355,17 @@ class BlockerForegroundService : Service() {
                     balanceSeconds = updatedBalance,
                     blockReason = decision.reason,
                     overridesUsedToday = usedOverrides,
-                    dailyOverrideLimit = overrideLimit
+                    dailyOverrideLimit = overrideLimit,
+                    studyTaskLabel = studyTaskLabel
                 )
             )
-            checkAndSendAllowanceAlerts(
-                spentTodaySeconds = updatedSpent,
-                balanceSeconds = updatedBalance,
-                justBlockedRestrictedApp = true
-            )
+            if (decision.reason != BlockReason.STUDY_MODE_ACTIVE) {
+                checkAndSendAllowanceAlerts(
+                    spentTodaySeconds = updatedSpent,
+                    balanceSeconds = updatedBalance,
+                    justBlockedRestrictedApp = true
+                )
+            }
         } else {
             blockOverlayManager.hide()
             if (shouldPeriodicFlush) {
@@ -535,6 +572,13 @@ class BlockerForegroundService : Service() {
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
+
+    private data class ServiceObservedState(
+        val config: BlockerConfig,
+        val restrictedList: List<RestrictedApp>,
+        val studyList: List<com.arise.app.domain.model.StudyWhitelistApp>,
+        val runningFocus: FocusSession?
+    )
 
     companion object {
         const val ACTION_RECONCILE_NOW = "com.arise.app.action.RECONCILE_NOW"

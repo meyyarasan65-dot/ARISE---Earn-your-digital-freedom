@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.arise.app.core.permissions.PermissionHelper
 import com.arise.app.data.blocker.BlockerPreferencesRepository
+import com.arise.app.data.productivity.ProductivityRepository
 import com.arise.app.data.wallet.WalletRepository
 import com.arise.app.service.enforcement.BlockerServiceController
 import com.arise.app.ui.navigation.AriseAppShell
@@ -27,6 +28,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var permissionHelper: PermissionHelper
     @Inject lateinit var serviceController: BlockerServiceController
     @Inject lateinit var walletRepository: WalletRepository
+    @Inject lateinit var productivityRepository: ProductivityRepository
 
     private var pendingTabRoute by mutableStateOf<String?>(null)
 
@@ -62,6 +64,7 @@ class MainActivity : ComponentActivity() {
         serviceController.ensureStartedIfNeeded()
         lifecycleScope.launch {
             walletRepository.reconcileExpiryIfNeeded()
+            productivityRepository.reconcileActiveFocusIfExpired()
         }
     }
 

@@ -17,6 +17,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.arise.app.ui.home.HomeScreen
+import com.arise.app.ui.focus.FocusScreen
 import com.arise.app.ui.onboarding.PermissionOnboardingScreen
 import com.arise.app.ui.placeholder.UpcomingPhaseScreen
 import com.arise.app.ui.train.TrainScreen
@@ -131,11 +132,7 @@ fun AriseAppShell(
                 )
             }
             composable(AriseTab.FOCUS.route) {
-                UpcomingPhaseScreen(
-                    title = "Focus",
-                    phaseLabel = "Phase 4",
-                    summary = "Focus timer, study mode, tasks, and daily priorities arrive in Phase 4."
-                )
+                FocusScreen()
             }
             composable(AriseTab.WALLET.route) {
                 WalletScreen()

@@ -68,6 +68,11 @@ class WalletRepository @Inject constructor(
                     expirationMode = settings.expirationMode,
                     maxCarryOverSeconds = settings.maxCarryOverSeconds.coerceAtLeast(0),
                     dailyOverrideLimit = settings.dailyOverrideLimit.coerceIn(0, 10),
+                    focusReward25MinSeconds = settings.focusReward25MinSeconds.coerceAtLeast(0),
+                    focusReward45MinSeconds = settings.focusReward45MinSeconds.coerceAtLeast(0),
+                    focusReward50MinSeconds = settings.focusReward50MinSeconds.coerceAtLeast(0),
+                    focusReward90MinSeconds = settings.focusReward90MinSeconds.coerceAtLeast(0),
+                    focusCustomRewardPerMinuteSeconds = settings.focusCustomRewardPerMinuteSeconds.coerceAtLeast(0),
                     lastReconciledDate = current?.lastReconciledDate ?: settings.lastReconciledDate,
                     lastNinetyPercentAlertDate = current?.lastNinetyPercentAlertDate
                         ?: settings.lastNinetyPercentAlertDate,
@@ -269,6 +274,11 @@ private fun WalletSettingsEntity.toDomain(): WalletSettings = WalletSettings(
     expirationMode = expirationMode,
     maxCarryOverSeconds = maxCarryOverSeconds,
     dailyOverrideLimit = dailyOverrideLimit,
+    focusReward25MinSeconds = focusReward25MinSeconds,
+    focusReward45MinSeconds = focusReward45MinSeconds,
+    focusReward50MinSeconds = focusReward50MinSeconds,
+    focusReward90MinSeconds = focusReward90MinSeconds,
+    focusCustomRewardPerMinuteSeconds = focusCustomRewardPerMinuteSeconds,
     lastReconciledDate = lastReconciledDate,
     lastNinetyPercentAlertDate = lastNinetyPercentAlertDate,
     lastExhaustedAlertDate = lastExhaustedAlertDate

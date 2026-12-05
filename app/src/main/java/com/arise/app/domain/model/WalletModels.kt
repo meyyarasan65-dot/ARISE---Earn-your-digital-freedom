@@ -35,6 +35,11 @@ data class WalletSettings(
     val expirationMode: ExpirationMode = ExpirationMode.CAPPED_CARRY_OVER,
     val maxCarryOverSeconds: Int = DEFAULT_MAX_CARRY_OVER_SECONDS,
     val dailyOverrideLimit: Int = DEFAULT_DAILY_OVERRIDE_LIMIT,
+    val focusReward25MinSeconds: Int = DEFAULT_FOCUS_25_REWARD_SECONDS,
+    val focusReward45MinSeconds: Int = DEFAULT_FOCUS_45_REWARD_SECONDS,
+    val focusReward50MinSeconds: Int = DEFAULT_FOCUS_50_REWARD_SECONDS,
+    val focusReward90MinSeconds: Int = DEFAULT_FOCUS_90_REWARD_SECONDS,
+    val focusCustomRewardPerMinuteSeconds: Int = DEFAULT_FOCUS_CUSTOM_PER_MIN_SECONDS,
     val lastReconciledDate: String? = null,
     val lastNinetyPercentAlertDate: String? = null,
     val lastExhaustedAlertDate: String? = null
@@ -45,5 +50,10 @@ data class WalletSettings(
         const val DEFAULT_ENTERTAINMENT_CAP_SECONDS = 150 * 60
         const val DEFAULT_MAX_CARRY_OVER_SECONDS = 120 * 60
         const val DEFAULT_DAILY_OVERRIDE_LIMIT = 2
+        const val DEFAULT_FOCUS_25_REWARD_SECONDS = 5 * 60
+        const val DEFAULT_FOCUS_45_REWARD_SECONDS = 10 * 60
+        const val DEFAULT_FOCUS_50_REWARD_SECONDS = 12 * 60
+        const val DEFAULT_FOCUS_90_REWARD_SECONDS = 25 * 60
+        const val DEFAULT_FOCUS_CUSTOM_PER_MIN_SECONDS = 12
     }
 }

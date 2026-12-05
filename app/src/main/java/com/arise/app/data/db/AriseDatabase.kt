@@ -9,18 +9,22 @@ import com.arise.app.data.db.dao.CreditLedgerDao
 import com.arise.app.data.db.dao.EnforcementDao
 import com.arise.app.data.db.dao.ExerciseDao
 import com.arise.app.data.db.dao.PersonalRecordDao
+import com.arise.app.data.db.dao.ProductivityDao
 import com.arise.app.data.db.dao.RoutineDao
 import com.arise.app.data.db.dao.WalletSettingsDao
 import com.arise.app.data.db.dao.WorkoutDao
 import com.arise.app.data.db.entity.AppUsageDailyEntity
 import com.arise.app.data.db.entity.CreditLedgerEntity
 import com.arise.app.data.db.entity.ExerciseEntity
+import com.arise.app.data.db.entity.FocusSessionEntity
 import com.arise.app.data.db.entity.ManualOverrideEntity
 import com.arise.app.data.db.entity.PersonalRecordEntity
+import com.arise.app.data.db.entity.RestDayEntity
 import com.arise.app.data.db.entity.RestrictedAppEntity
 import com.arise.app.data.db.entity.RoutineEntity
 import com.arise.app.data.db.entity.RoutineExerciseEntity
 import com.arise.app.data.db.entity.StudyWhitelistAppEntity
+import com.arise.app.data.db.entity.TaskEntity
 import com.arise.app.data.db.entity.WalletSettingsEntity
 import com.arise.app.data.db.entity.WorkoutSessionEntity
 import com.arise.app.data.db.entity.WorkoutSetEntity
@@ -38,9 +42,12 @@ import com.arise.app.data.db.entity.WorkoutSetEntity
         RestrictedAppEntity::class,
         StudyWhitelistAppEntity::class,
         AppUsageDailyEntity::class,
-        ManualOverrideEntity::class
+        ManualOverrideEntity::class,
+        TaskEntity::class,
+        FocusSessionEntity::class,
+        RestDayEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(AriseConverters::class)
@@ -52,6 +59,7 @@ abstract class AriseDatabase : RoomDatabase() {
     abstract fun creditLedgerDao(): CreditLedgerDao
     abstract fun walletSettingsDao(): WalletSettingsDao
     abstract fun enforcementDao(): EnforcementDao
+    abstract fun productivityDao(): ProductivityDao
 
     companion object {
         const val DATABASE_NAME = "arise.db"
@@ -190,6 +198,82 @@ abstract class AriseDatabase : RoomDatabase() {
                 )
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_manual_overrides_packageName_localDate` ON `manual_overrides` (`packageName`, `localDate`)"
+                )
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE wallet_settings ADD COLUMN focusReward25MinSeconds INTEGER NOT NULL DEFAULT 300"
+                )
+                db.execSQL(
+                    "ALTER TABLE wallet_settings ADD COLUMN focusReward45MinSeconds INTEGER NOT NULL DEFAULT 600"
+                )
+                db.execSQL(
+                    "ALTER TABLE wallet_settings ADD COLUMN focusReward50MinSeconds INTEGER NOT NULL DEFAULT 720"
+                )
+                db.execSQL(
+                    "ALTER TABLE wallet_settings ADD COLUMN focusReward90MinSeconds INTEGER NOT NULL DEFAULT 1500"
+                )
+                db.execSQL(
+                    "ALTER TABLE wallet_settings ADD COLUMN focusCustomRewardPerMinuteSeconds INTEGER NOT NULL DEFAULT 12"
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `tasks` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `priority` TEXT NOT NULL,
+                        `deadlineDate` TEXT,
+                        `isCompleted` INTEGER NOT NULL,
+                        `completedAtEpochMs` INTEGER,
+                        `priorityForDate` TEXT,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_tasks_isCompleted` ON `tasks` (`isCompleted`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_tasks_priorityForDate` ON `tasks` (`priorityForDate`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `focus_sessions` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `startedAtEpochMs` INTEGER NOT NULL,
+                        `endedAtEpochMs` INTEGER,
+                        `targetDurationSeconds` INTEGER NOT NULL,
+                        `actualDurationSeconds` INTEGER NOT NULL,
+                        `endElapsedRealtimeMs` INTEGER,
+                        `linkedTaskId` INTEGER,
+                        `linkedTaskTitleSnapshot` TEXT,
+                        `subjectTag` TEXT NOT NULL,
+                        `isStudyMode` INTEGER NOT NULL,
+                        `studyBlockedPackagesCsv` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `localDate` TEXT NOT NULL,
+                        `creditedSeconds` INTEGER NOT NULL,
+                        FOREIGN KEY(`linkedTaskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_focus_sessions_status` ON `focus_sessions` (`status`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_focus_sessions_localDate` ON `focus_sessions` (`localDate`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_focus_sessions_linkedTaskId` ON `focus_sessions` (`linkedTaskId`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `rest_days` (
+                        `localDate` TEXT NOT NULL,
+                        `note` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`localDate`)
+                    )
+                    """.trimIndent()
                 )
             }
         }

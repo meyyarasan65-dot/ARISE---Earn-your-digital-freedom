@@ -86,4 +86,26 @@ class BlockingPolicyTest {
         assertFalse(disabled.shouldBlock)
         assertFalse(disabled.shouldDrainCredits)
     }
+
+    @Test
+    fun `study mode blocks selected app even with positive balance and without credit drain`() {
+        val studyBlocked = policy.evaluate(
+            EnforcementEvaluationInput(
+                isEnforcementEnabled = false,
+                foregroundPackage = "com.instagram.android",
+                restrictedApp = null,
+                isEssentialOrStudyWhitelisted = false,
+                isBlockedByStudyMode = true,
+                effectiveBalanceSeconds = 1200,
+                effectiveSpentTodaySeconds = 0,
+                effectiveAppSpentTodaySeconds = 0,
+                settings = settings,
+                activeOverrideExpiresAtElapsedMs = 99_000L,
+                nowElapsedMs = 10_000L
+            )
+        )
+        assertTrue(studyBlocked.shouldBlock)
+        assertFalse(studyBlocked.shouldDrainCredits)
+        assertEquals(BlockReason.STUDY_MODE_ACTIVE, studyBlocked.reason)
+    }
 }

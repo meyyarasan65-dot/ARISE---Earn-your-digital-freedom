@@ -4,8 +4,10 @@ import androidx.room.TypeConverter
 import com.arise.app.domain.model.ExerciseCategory
 import com.arise.app.domain.model.ExerciseTrackingType
 import com.arise.app.domain.model.ExpirationMode
+import com.arise.app.domain.model.FocusSessionStatus
 import com.arise.app.domain.model.LedgerTransactionType
 import com.arise.app.domain.model.RestrictedAppCategory
+import com.arise.app.domain.model.TaskPriority
 import com.arise.app.domain.model.WorkoutSessionStatus
 
 class AriseConverters {
@@ -45,4 +47,17 @@ class AriseConverters {
     @TypeConverter
     fun toRestrictedAppCategory(raw: String): RestrictedAppCategory =
         RestrictedAppCategory.valueOf(raw)
+
+    @TypeConverter
+    fun fromFocusSessionStatus(value: FocusSessionStatus): String = value.name
+
+    @TypeConverter
+    fun toFocusSessionStatus(raw: String): FocusSessionStatus =
+        FocusSessionStatus.valueOf(raw)
+
+    @TypeConverter
+    fun fromTaskPriority(value: TaskPriority): String = value.name
+
+    @TypeConverter
+    fun toTaskPriority(raw: String): TaskPriority = TaskPriority.valueOf(raw)
 }

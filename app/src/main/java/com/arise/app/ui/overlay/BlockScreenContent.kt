@@ -48,6 +48,7 @@ fun BlockScreenContent(
     dailyOverrideLimit: Int = 2,
     overrideError: String? = null,
     isSubmittingOverride: Boolean = false,
+    studyTaskLabel: String? = null,
     onStartWorkout: () -> Unit,
     onStartFocus: () -> Unit,
     onLeaveApp: () -> Unit,
@@ -59,6 +60,12 @@ fun BlockScreenContent(
     var overrideReason by remember { mutableStateOf("") }
 
     val reasonLine = when (blockReason) {
+        BlockReason.STUDY_MODE_ACTIVE ->
+            if (!studyTaskLabel.isNullOrBlank()) {
+                "Study mode active: $studyTaskLabel"
+            } else {
+                "Study mode is active until your focus session finishes."
+            }
         BlockReason.PER_APP_CAP_REACHED ->
             "$blockedAppName reached its daily limit."
         BlockReason.DAILY_ENTERTAINMENT_CAP_REACHED ->
@@ -166,92 +173,94 @@ fun BlockScreenContent(
                 )
             }
 
-            if (!showOverrideForm) {
-                TextButton(
-                    enabled = overridesRemaining > 0,
-                    onClick = { showOverrideForm = true }
-                ) {
-                    Text(
-                        text = if (overridesRemaining > 0) {
-                            "Manual override ($overridesRemaining left today)"
-                        } else {
-                            "Daily override limit reached ($overridesUsedToday/$dailyOverrideLimit)"
-                        },
-                        color = if (overridesRemaining > 0) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
-                }
-            } else {
-                Spacer(modifier = Modifier.height(12.dp))
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+            if (blockReason != BlockReason.STUDY_MODE_ACTIVE) {
+                if (!showOverrideForm) {
+                    TextButton(
+                        enabled = overridesRemaining > 0,
+                        onClick = { showOverrideForm = true }
                     ) {
                         Text(
-                            text = "Manual override ($overridesRemaining of $dailyOverrideLimit left)",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = "Override time is deducted from your future credits.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(5, 10, 15).forEach { mins ->
-                                FilterChip(
-                                    selected = selectedDurationMin == mins,
-                                    onClick = { selectedDurationMin = mins },
-                                    label = { Text("${mins}m") }
-                                )
+                            text = if (overridesRemaining > 0) {
+                                "Manual override ($overridesRemaining left today)"
+                            } else {
+                                "Daily override limit reached ($overridesUsedToday/$dailyOverrideLimit)"
+                            },
+                            color = if (overridesRemaining > 0) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             }
-                        }
-                        OutlinedTextField(
-                            value = overrideReason,
-                            onValueChange = { overrideReason = it },
-                            label = { Text("Reason (required)") },
-                            singleLine = false,
-                            maxLines = 2,
-                            modifier = Modifier.fillMaxWidth()
                         )
-                        if (!overrideError.isNullOrBlank()) {
-                            Text(
-                                text = overrideError,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = StatusDanger
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    }
+                } else {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            OutlinedButton(
-                                onClick = { showOverrideForm = false },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text("Cancel")
+                            Text(
+                                text = "Manual override ($overridesRemaining of $dailyOverrideLimit left)",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = "Override time is deducted from your future credits.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(5, 10, 15).forEach { mins ->
+                                    FilterChip(
+                                        selected = selectedDurationMin == mins,
+                                        onClick = { selectedDurationMin = mins },
+                                        label = { Text("${mins}m") }
+                                    )
+                                }
                             }
-                            Button(
-                                enabled = !isSubmittingOverride && overrideReason.isNotBlank() && overridesRemaining > 0,
-                                onClick = {
-                                    onSubmitOverride(selectedDurationMin * 60, overrideReason)
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
+                            OutlinedTextField(
+                                value = overrideReason,
+                                onValueChange = { overrideReason = it },
+                                label = { Text("Reason (required)") },
+                                singleLine = false,
+                                maxLines = 2,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            if (!overrideError.isNullOrBlank()) {
                                 Text(
-                                    if (isSubmittingOverride) "Unlocking..."
-                                    else "Unlock ${selectedDurationMin}m"
+                                    text = overrideError,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = StatusDanger
                                 )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { showOverrideForm = false },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text("Cancel")
+                                }
+                                Button(
+                                    enabled = !isSubmittingOverride && overrideReason.isNotBlank() && overridesRemaining > 0,
+                                    onClick = {
+                                        onSubmitOverride(selectedDurationMin * 60, overrideReason)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        if (isSubmittingOverride) "Unlocking..."
+                                        else "Unlock ${selectedDurationMin}m"
+                                    )
+                                }
                             }
                         }
                     }

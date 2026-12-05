@@ -5,7 +5,9 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.arise.app.core.permissions.PermissionHelper
 import com.arise.app.data.blocker.BlockerPreferencesRepository
+import com.arise.app.data.productivity.ProductivityRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -13,14 +15,24 @@ import javax.inject.Singleton
 class BlockerServiceController @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val preferencesRepository: BlockerPreferencesRepository,
+    private val productivityRepository: ProductivityRepository,
     private val permissionHelper: PermissionHelper
 ) {
     fun ensureStartedIfNeeded(): Boolean {
         val config = preferencesRepository.config.value
         val permissions = permissionHelper.snapshot()
-        if (!config.isEnabled || !permissions.coreBlockingReady) {
+        val studyActive = runBlocking {
+            val running = productivityRepository.getRunningFocusSession()
+            running != null && running.isStudyMode && running.studyBlockedPackages.isNotEmpty()
+        }
+        if ((!config.isEnabled && !studyActive) || !permissions.coreBlockingReady) {
             return false
         }
+        return startService()
+    }
+
+    fun ensureStartedForStudyMode(): Boolean {
+        if (!permissionHelper.snapshot().coreBlockingReady) return false
         return startService()
     }
 

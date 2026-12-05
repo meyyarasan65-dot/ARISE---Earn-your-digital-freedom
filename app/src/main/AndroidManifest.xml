@@ -79,6 +79,11 @@
             android:enabled="true"
             android:exported="false" />
 
+        <receiver
+            android:name=".service.timer.FocusTimerAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

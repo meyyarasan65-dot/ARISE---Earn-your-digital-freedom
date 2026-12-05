@@ -9,7 +9,8 @@ enum class BlockReason {
     NONE,
     ZERO_BALANCE,
     PER_APP_CAP_REACHED,
-    DAILY_ENTERTAINMENT_CAP_REACHED
+    DAILY_ENTERTAINMENT_CAP_REACHED,
+    STUDY_MODE_ACTIVE
 }
 
 data class EnforcementEvaluationInput(
@@ -17,6 +18,7 @@ data class EnforcementEvaluationInput(
     val foregroundPackage: String?,
     val restrictedApp: RestrictedApp?,
     val isEssentialOrStudyWhitelisted: Boolean,
+    val isBlockedByStudyMode: Boolean = false,
     val effectiveBalanceSeconds: Int,
     val effectiveSpentTodaySeconds: Int,
     val effectiveAppSpentTodaySeconds: Int,
@@ -37,10 +39,18 @@ class BlockingPolicy @Inject constructor() {
 
     fun evaluate(input: EnforcementEvaluationInput): BlockDecision {
         val pkg = input.foregroundPackage
-        if (!input.isEnforcementEnabled || pkg.isNullOrBlank()) {
+        if (pkg.isNullOrBlank() || input.isEssentialOrStudyWhitelisted) {
             return BlockDecision(shouldBlock = false, shouldDrainCredits = false, targetPackage = null)
         }
-        if (input.isEssentialOrStudyWhitelisted || input.restrictedApp == null) {
+        if (input.isBlockedByStudyMode) {
+            return BlockDecision(
+                shouldBlock = true,
+                shouldDrainCredits = false,
+                targetPackage = pkg,
+                reason = BlockReason.STUDY_MODE_ACTIVE
+            )
+        }
+        if (!input.isEnforcementEnabled || input.restrictedApp == null) {
             return BlockDecision(shouldBlock = false, shouldDrainCredits = false, targetPackage = null)
         }
 

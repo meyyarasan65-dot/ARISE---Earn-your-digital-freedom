@@ -40,6 +40,11 @@ data class WalletSettingsEntity(
     val expirationMode: ExpirationMode,
     val maxCarryOverSeconds: Int,
     val dailyOverrideLimit: Int = 2,
+    val focusReward25MinSeconds: Int = 300,
+    val focusReward45MinSeconds: Int = 600,
+    val focusReward50MinSeconds: Int = 720,
+    val focusReward90MinSeconds: Int = 1500,
+    val focusCustomRewardPerMinuteSeconds: Int = 12,
     val lastReconciledDate: String?,
     val lastNinetyPercentAlertDate: String? = null,
     val lastExhaustedAlertDate: String? = null
