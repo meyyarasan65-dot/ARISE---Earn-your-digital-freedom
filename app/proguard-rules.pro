@@ -1,0 +1,1 @@
+# ARISE ProGuard rules

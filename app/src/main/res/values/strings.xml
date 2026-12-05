@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">ARISE</string>
+    <string name="app_tagline">EARN YOUR DIGITAL FREEDOM</string>
+    <string name="blocker_channel_name">Enforcement Service</string>
+    <string name="blocker_channel_description">Keeps ARISE monitoring active while the screen is on.</string>
+</resources>
