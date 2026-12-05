@@ -3,11 +3,13 @@ package com.arise.app.di
 import android.content.Context
 import androidx.room.Room
 import com.arise.app.data.db.AriseDatabase
+import com.arise.app.data.db.dao.BackupDao
 import com.arise.app.data.db.dao.CreditLedgerDao
 import com.arise.app.data.db.dao.EnforcementDao
 import com.arise.app.data.db.dao.ExerciseDao
 import com.arise.app.data.db.dao.PersonalRecordDao
 import com.arise.app.data.db.dao.ProductivityDao
+import com.arise.app.data.db.dao.ProgressDao
 import com.arise.app.data.db.dao.RoutineDao
 import com.arise.app.data.db.dao.WalletSettingsDao
 import com.arise.app.data.db.dao.WorkoutDao
@@ -35,7 +37,8 @@ object DatabaseModule {
             .addMigrations(
                 AriseDatabase.MIGRATION_1_2,
                 AriseDatabase.MIGRATION_2_3,
-                AriseDatabase.MIGRATION_3_4
+                AriseDatabase.MIGRATION_3_4,
+                AriseDatabase.MIGRATION_4_5
             )
             .build()
     }
@@ -63,4 +66,10 @@ object DatabaseModule {
 
     @Provides
     fun provideProductivityDao(database: AriseDatabase): ProductivityDao = database.productivityDao()
+
+    @Provides
+    fun provideProgressDao(database: AriseDatabase): ProgressDao = database.progressDao()
+
+    @Provides
+    fun provideBackupDao(database: AriseDatabase): BackupDao = database.backupDao()
 }

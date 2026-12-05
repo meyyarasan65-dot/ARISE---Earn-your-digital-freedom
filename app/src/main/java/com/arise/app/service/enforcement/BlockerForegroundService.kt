@@ -21,6 +21,7 @@ import com.arise.app.core.permissions.PermissionHelper
 import com.arise.app.core.time.MonotonicClock
 import com.arise.app.data.apps.InstalledAppsRepository
 import com.arise.app.data.blocker.BlockerPreferencesRepository
+import com.arise.app.data.db.dao.ProgressDao
 import com.arise.app.data.enforcement.EnforcementRepository
 import com.arise.app.data.productivity.ProductivityRepository
 import com.arise.app.data.wallet.WalletRepository
@@ -68,6 +69,7 @@ class BlockerForegroundService : Service() {
     @Inject lateinit var walletRepository: WalletRepository
     @Inject lateinit var enforcementRepository: EnforcementRepository
     @Inject lateinit var productivityRepository: ProductivityRepository
+    @Inject lateinit var progressDao: ProgressDao
     @Inject lateinit var clock: MonotonicClock
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -406,21 +408,28 @@ class BlockerForegroundService : Service() {
             todayStr = todayStr,
             justBlockedRestrictedApp = justBlockedRestrictedApp
         )
-        if (decision.sendNinetyPercentAlert) {
-            enforcementRepository.markNinetyPercentAlertSent(todayStr)
-            postAlertNotification(
-                notificationId = ALERT_NOTIFICATION_90_ID,
-                title = "90% of daily allowance used",
-                message = "Only 10% of today's entertainment allowance remains."
-            )
-        }
-        if (decision.sendExhaustedAlert) {
-            enforcementRepository.markExhaustedAlertSent(todayStr)
-            postAlertNotification(
-                notificationId = ALERT_NOTIFICATION_EXHAUSTED_ID,
-                title = "Credits exhausted",
-                message = "Finish a workout or focus session in ARISE to unlock restricted apps."
-            )
+        if (decision.sendNinetyPercentAlert || decision.sendExhaustedAlert) {
+            val alertsEnabled = progressDao.getNotificationSettings()?.allowanceWarningsEnabled ?: true
+            if (decision.sendNinetyPercentAlert) {
+                enforcementRepository.markNinetyPercentAlertSent(todayStr)
+                if (alertsEnabled) {
+                    postAlertNotification(
+                        notificationId = ALERT_NOTIFICATION_90_ID,
+                        title = "90% of daily allowance used",
+                        message = "Only 10% of today's entertainment allowance remains."
+                    )
+                }
+            }
+            if (decision.sendExhaustedAlert) {
+                enforcementRepository.markExhaustedAlertSent(todayStr)
+                if (alertsEnabled) {
+                    postAlertNotification(
+                        notificationId = ALERT_NOTIFICATION_EXHAUSTED_ID,
+                        title = "Credits exhausted",
+                        message = "Finish a workout or focus session in ARISE to unlock restricted apps."
+                    )
+                }
+            }
         }
     }
 

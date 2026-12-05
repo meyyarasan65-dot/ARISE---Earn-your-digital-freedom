@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,10 +60,14 @@ import com.arise.app.domain.model.InstalledAppInfo
 import com.arise.app.domain.model.RestrictedApp
 import com.arise.app.domain.model.RestrictedAppCategory
 import com.arise.app.domain.wallet.CreditFormatters
+import com.arise.app.service.timer.RestTimerStatus
 import com.arise.app.ui.components.AppIconImage
+import com.arise.app.ui.focus.TaskEditorDialog
+import com.arise.app.ui.navigation.AriseTab
 import com.arise.app.ui.theme.StatusDanger
 import com.arise.app.ui.theme.StatusHealthy
 import com.arise.app.ui.theme.StatusWarning
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -71,6 +76,7 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     onOpenPermissions: () -> Unit,
+    onNavigateToTab: (AriseTab) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -78,6 +84,9 @@ fun HomeScreen(
     val context = LocalContext.current
     var showOemTips by remember { mutableStateOf(false) }
     var editingAppTarget by remember { mutableStateOf<Pair<InstalledAppInfo, RestrictedApp?>?>(null) }
+    var showQuickTaskDialog by remember { mutableStateOf(false) }
+    var showReflectionDialog by remember { mutableStateOf(false) }
+    var showNotificationsDialog by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -91,11 +100,19 @@ fun HomeScreen(
         }
     }
 
+    var nowElapsedMs by remember { mutableStateOf(viewModel.clock.elapsedRealtimeMs()) }
+    LaunchedEffect(state.restTimerState.status, state.restTimerState.endElapsedRealtimeMs) {
+        while (state.restTimerState.status == RestTimerStatus.RUNNING) {
+            nowElapsedMs = viewModel.clock.elapsedRealtimeMs()
+            delay(500L)
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -111,12 +128,15 @@ fun HomeScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                TextButton(onClick = { showNotificationsDialog = true }) {
+                    Text("Alerts")
+                }
                 TextButton(onClick = viewModel::toggleTheme) {
                     Text(if (state.config.isDarkTheme) "Light" else "Dark")
                 }
                 TextButton(onClick = onOpenPermissions) {
-                    Text("Permissions")
+                    Text("Setup")
                 }
             }
         }
@@ -134,6 +154,7 @@ fun HomeScreen(
         when (state.selectedSubTab) {
             HomeSubTab.OVERVIEW -> HomeOverviewTab(
                 state = state,
+                nowElapsedMs = nowElapsedMs,
                 showOemTips = showOemTips,
                 onToggleOemTips = { showOemTips = !showOemTips },
                 onRestartService = viewModel::restartService,
@@ -141,6 +162,15 @@ fun HomeScreen(
                 onToggleEnforcement = viewModel::toggleEnforcement,
                 onSetPollingInterval = viewModel::setPollingIntervalSeconds,
                 onOpenAppsTab = { viewModel.selectSubTab(HomeSubTab.APPS) },
+                onToggleSleepDone = viewModel::toggleSleepRoutineDoneToday,
+                onTogglePriorityDone = viewModel::togglePriorityTaskCompleted,
+                onStartWorkout = { onNavigateToTab(AriseTab.TRAIN) },
+                onStartFocus = { onNavigateToTab(AriseTab.FOCUS) },
+                onAddTask = { showQuickTaskDialog = true },
+                onOpenWallet = { onNavigateToTab(AriseTab.WALLET) },
+                onStartRestTimer = viewModel::startQuickRestTimer,
+                onSkipRestTimer = viewModel::skipQuickRestTimer,
+                onWriteReflection = { showReflectionDialog = true },
                 onOpenAppInfo = {
                     context.startActivity(viewModel.permissionHelper.appDetailsSettingsIntent())
                 }
@@ -185,11 +215,38 @@ fun HomeScreen(
             }
         )
     }
+
+    if (showQuickTaskDialog) {
+        TaskEditorDialog(
+            initial = null,
+            onDismiss = { showQuickTaskDialog = false },
+            onSave = { _, title, notes, category, priority, deadline ->
+                viewModel.saveQuickTask(title, notes, category, priority, deadline)
+            }
+        )
+    }
+
+    if (showReflectionDialog) {
+        ReflectionDialog(
+            initialContent = state.dashboard?.todayReflection.orEmpty(),
+            onDismiss = { showReflectionDialog = false },
+            onSave = viewModel::saveTodayReflection
+        )
+    }
+
+    if (showNotificationsDialog) {
+        NotificationSettingsDialog(
+            initial = state.notificationPreferences,
+            onDismiss = { showNotificationsDialog = false },
+            onSave = viewModel::updateNotificationPreferences
+        )
+    }
 }
 
 @Composable
 private fun HomeOverviewTab(
     state: HomeUiState,
+    nowElapsedMs: Long,
     showOemTips: Boolean,
     onToggleOemTips: () -> Unit,
     onRestartService: () -> Unit,
@@ -197,51 +254,68 @@ private fun HomeOverviewTab(
     onToggleEnforcement: () -> Unit,
     onSetPollingInterval: (Int) -> Unit,
     onOpenAppsTab: () -> Unit,
+    onToggleSleepDone: () -> Unit,
+    onTogglePriorityDone: (Long) -> Unit,
+    onStartWorkout: () -> Unit,
+    onStartFocus: () -> Unit,
+    onAddTask: () -> Unit,
+    onOpenWallet: () -> Unit,
+    onStartRestTimer: () -> Unit,
+    onSkipRestTimer: () -> Unit,
+    onWriteReflection: () -> Unit,
     onOpenAppInfo: () -> Unit
 ) {
     val intervalOptions = listOf(2, 3, 5, 8, 10)
+    val dashboard = state.dashboard
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item {
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Text(
-                        text = "CREDITS AVAILABLE",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = CreditFormatters.formatSeconds(state.balanceSeconds),
-                        style = MaterialTheme.typography.displayLarge,
-                        color = if (state.balanceSeconds <= 0) StatusWarning else MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Spent ${CreditFormatters.formatSeconds(state.spentTodaySeconds)} / ${state.walletSettings.dailyEntertainmentCapSeconds / 60}m cap",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "Overrides ${state.todayOverrides.size}/${state.walletSettings.dailyOverrideLimit}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+        if (dashboard != null) {
+            item {
+                DashboardHeaderAndLevelCard(dashboard = dashboard)
             }
+            item {
+                DailyScoreAndStatsCard(
+                    dashboard = dashboard,
+                    balanceSeconds = state.balanceSeconds,
+                    onToggleSleepDone = onToggleSleepDone
+                )
+            }
+            item {
+                MissionsAndPrioritiesCard(
+                    dashboard = dashboard,
+                    onTogglePriorityDone = onTogglePriorityDone
+                )
+            }
+        }
+
+        item {
+            QuickActionsCard(
+                restTimerState = state.restTimerState,
+                nowElapsedMs = nowElapsedMs,
+                onStartWorkout = onStartWorkout,
+                onStartFocus = onStartFocus,
+                onAddTask = onAddTask,
+                onOpenWallet = onOpenWallet,
+                onStartRestTimer = onStartRestTimer,
+                onSkipRestTimer = onSkipRestTimer,
+                onWriteReflection = onWriteReflection
+            )
+        }
+
+        item {
+            AllowanceAndAppCapsCard(
+                spentTodaySeconds = state.spentTodaySeconds,
+                dailyEntertainmentCapSeconds = state.walletSettings.dailyEntertainmentCapSeconds,
+                globalPerAppCapSeconds = state.walletSettings.perAppDailyCapSeconds,
+                restrictedApps = state.restrictedApps.values,
+                todayUsageByPkg = state.todayAppUsageSecondsByPkg,
+                overridesUsed = state.todayOverrides.size,
+                overrideLimit = state.walletSettings.dailyOverrideLimit
+            )
         }
 
         item {

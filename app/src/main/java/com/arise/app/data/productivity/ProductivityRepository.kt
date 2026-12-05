@@ -5,6 +5,7 @@ import com.arise.app.core.time.MonotonicClock
 import com.arise.app.data.db.AriseDatabase
 import com.arise.app.data.db.dao.CreditLedgerDao
 import com.arise.app.data.db.dao.ProductivityDao
+import com.arise.app.data.db.dao.ProgressDao
 import com.arise.app.data.db.dao.WalletSettingsDao
 import com.arise.app.data.db.entity.CreditLedgerEntity
 import com.arise.app.data.db.entity.FocusSessionEntity
@@ -36,6 +37,7 @@ import javax.inject.Singleton
 class ProductivityRepository @Inject constructor(
     private val database: AriseDatabase,
     private val productivityDao: ProductivityDao,
+    private val progressDao: ProgressDao,
     private val creditLedgerDao: CreditLedgerDao,
     private val walletSettingsDao: WalletSettingsDao,
     private val focusTimerController: FocusTimerController,
@@ -231,7 +233,8 @@ class ProductivityRepository @Inject constructor(
         if (reward != null && !reward.alreadyCredited) {
             focusTimerController.cancelCompletionAlarm(sessionId)
             _lastCompletedReward.value = reward
-            if (notifyUser) {
+            val notifyEnabled = progressDao.getNotificationSettings()?.focusCompleteEnabled ?: true
+            if (notifyUser && notifyEnabled) {
                 focusTimerController.notifyFocusCompleted(reward)
             }
         }

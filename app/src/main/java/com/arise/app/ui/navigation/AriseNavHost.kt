@@ -19,7 +19,7 @@ import androidx.navigation.compose.rememberNavController
 import com.arise.app.ui.home.HomeScreen
 import com.arise.app.ui.focus.FocusScreen
 import com.arise.app.ui.onboarding.PermissionOnboardingScreen
-import com.arise.app.ui.placeholder.UpcomingPhaseScreen
+import com.arise.app.ui.more.MoreScreen
 import com.arise.app.ui.train.TrainScreen
 import com.arise.app.ui.wallet.WalletScreen
 
@@ -115,6 +115,15 @@ fun AriseAppShell(
                 HomeScreen(
                     onOpenPermissions = {
                         navController.navigate(ROUTE_ONBOARDING)
+                    },
+                    onNavigateToTab = { targetTab ->
+                        navController.navigate(targetTab.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
                 )
             }
@@ -138,10 +147,19 @@ fun AriseAppShell(
                 WalletScreen()
             }
             composable(AriseTab.MORE.route) {
-                UpcomingPhaseScreen(
-                    title = "More",
-                    phaseLabel = "Phase 6",
-                    summary = "Full settings, JSON backup and restore, and data controls arrive in Phase 6."
+                MoreScreen(
+                    onOpenPermissions = {
+                        navController.navigate(ROUTE_ONBOARDING)
+                    },
+                    onNavigateToTab = { targetTab ->
+                        navController.navigate(targetTab.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
                 )
             }
         }

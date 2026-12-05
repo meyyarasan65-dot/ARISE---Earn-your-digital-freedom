@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_NAVIGATE_TAB = "extra_navigate_tab"
+        const val TAB_HOME = "home"
         const val TAB_TRAIN = "train"
         const val TAB_FOCUS = "focus"
         const val TAB_WALLET = "wallet"

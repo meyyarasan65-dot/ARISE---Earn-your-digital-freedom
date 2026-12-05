@@ -1,5 +1,6 @@
 package com.arise.app.data.training
 
+import android.content.Context
 import com.arise.app.core.time.MonotonicClock
 import com.arise.app.data.db.AriseDatabaseSeeder
 import com.arise.app.data.db.dao.ExerciseDao
@@ -8,6 +9,7 @@ import com.arise.app.data.db.entity.ExerciseEntity
 import com.arise.app.data.db.entity.PersonalRecordEntity
 import com.arise.app.domain.model.Exercise
 import com.arise.app.domain.model.PersonalRecord
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -15,11 +17,16 @@ import javax.inject.Singleton
 
 @Singleton
 class ExerciseRepository @Inject constructor(
+    @param:ApplicationContext private val context: Context,
     private val exerciseDao: ExerciseDao,
     private val personalRecordDao: PersonalRecordDao,
     private val seeder: AriseDatabaseSeeder,
     private val clock: MonotonicClock
 ) {
+    private val prefs by lazy {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
     fun observeExercises(): Flow<List<Exercise>> =
         exerciseDao.observeAll().map { list -> list.map { it.toDomain() } }
 
@@ -29,6 +36,16 @@ class ExerciseRepository @Inject constructor(
         }
 
     suspend fun ensureSeeded() {
+        if (prefs.getBoolean(KEY_SKIP_AUTO_SEED, false)) return
+        seeder.seedIfEmpty(clock.wallTimeMs())
+    }
+
+    fun setAutoSeedSuppressed(suppressed: Boolean) {
+        prefs.edit().putBoolean(KEY_SKIP_AUTO_SEED, suppressed).apply()
+    }
+
+    suspend fun restoreStarterExercises() {
+        setAutoSeedSuppressed(false)
         seeder.seedIfEmpty(clock.wallTimeMs())
     }
 
@@ -72,6 +89,11 @@ class ExerciseRepository @Inject constructor(
 
     suspend fun deleteExercise(id: Long) {
         exerciseDao.deleteById(id)
+    }
+
+    private companion object {
+        const val PREFS_NAME = "arise_exercise_prefs"
+        const val KEY_SKIP_AUTO_SEED = "skip_auto_seed"
     }
 }
 

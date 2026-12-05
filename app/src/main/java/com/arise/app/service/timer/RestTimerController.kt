@@ -18,10 +18,15 @@ import com.arise.app.MainActivity
 import com.arise.app.R
 import com.arise.app.core.permissions.PermissionHelper
 import com.arise.app.core.time.MonotonicClock
+import com.arise.app.data.db.dao.ProgressDao
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -60,7 +65,8 @@ data class RestTimerState(
 class RestTimerController @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val clock: MonotonicClock,
-    private val permissionHelper: PermissionHelper
+    private val permissionHelper: PermissionHelper,
+    private val progressDao: ProgressDao
 ) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -228,7 +234,12 @@ class RestTimerController @Inject constructor(
             pausedRemainingMs = 0L
         )
         persistAndEmit(updated)
-        playCompletionFeedback(current.nextExerciseName)
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            val enabled = progressDao.getNotificationSettings()?.restTimerEndEnabled ?: true
+            if (enabled) {
+                playCompletionFeedback(current.nextExerciseName)
+            }
+        }
     }
 
     fun reconcileIfExpired() {

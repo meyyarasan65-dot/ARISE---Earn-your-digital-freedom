@@ -9,6 +9,8 @@ import com.arise.app.core.time.MonotonicClock
 import com.arise.app.data.apps.InstalledAppsRepository
 import com.arise.app.data.blocker.BlockerPreferencesRepository
 import com.arise.app.data.enforcement.EnforcementRepository
+import com.arise.app.data.productivity.ProductivityRepository
+import com.arise.app.data.progress.ProgressRepository
 import com.arise.app.data.wallet.WalletRepository
 import com.arise.app.domain.blocker.UsageOverviewStats
 import com.arise.app.domain.blocker.UsageStatsAnalytics
@@ -16,12 +18,17 @@ import com.arise.app.domain.model.AppUsageDaily
 import com.arise.app.domain.model.BlockerConfig
 import com.arise.app.domain.model.InstalledAppInfo
 import com.arise.app.domain.model.ManualOverrideRecord
+import com.arise.app.domain.model.NotificationPreferences
 import com.arise.app.domain.model.RestrictedApp
 import com.arise.app.domain.model.RestrictedAppCategory
 import com.arise.app.domain.model.ServiceHealthState
 import com.arise.app.domain.model.StudyWhitelistApp
+import com.arise.app.domain.model.TaskPriority
 import com.arise.app.domain.model.WalletSettings
+import com.arise.app.domain.progress.DashboardProgressSummary
 import com.arise.app.service.enforcement.BlockerServiceController
+import com.arise.app.service.timer.RestTimerController
+import com.arise.app.service.timer.RestTimerState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,7 +41,7 @@ import java.time.ZoneId
 import javax.inject.Inject
 
 enum class HomeSubTab(val label: String) {
-    OVERVIEW("Overview"),
+    OVERVIEW("Dashboard"),
     APPS("Apps"),
     USAGE("Usage")
 }
@@ -58,9 +65,13 @@ data class HomeUiState(
     val balanceSeconds: Int = 0,
     val spentTodaySeconds: Int = 0,
     val walletSettings: WalletSettings = WalletSettings(),
+    val dashboard: DashboardProgressSummary? = null,
+    val notificationPreferences: NotificationPreferences = NotificationPreferences(),
+    val restTimerState: RestTimerState = RestTimerState(),
     val installedApps: List<InstalledAppInfo> = emptyList(),
     val restrictedApps: Map<String, RestrictedApp> = emptyMap(),
     val studyWhitelistPackages: Set<String> = emptySet(),
+    val todayAppUsageSecondsByPkg: Map<String, Int> = emptyMap(),
     val appFilter: AppListFilter = AppListFilter.ALL,
     val searchQuery: String = "",
     val isLoadingApps: Boolean = true,
@@ -77,9 +88,12 @@ class HomeViewModel @Inject constructor(
     private val installedAppsRepository: InstalledAppsRepository,
     private val enforcementRepository: EnforcementRepository,
     private val walletRepository: WalletRepository,
+    private val progressRepository: ProgressRepository,
+    private val productivityRepository: ProductivityRepository,
+    private val restTimerController: RestTimerController,
     private val serviceController: BlockerServiceController,
     val permissionHelper: PermissionHelper,
-    private val clock: MonotonicClock
+    val clock: MonotonicClock
 ) : ViewModel() {
 
     private val subTabFlow = MutableStateFlow(HomeSubTab.OVERVIEW)
@@ -114,6 +128,14 @@ class HomeViewModel @Inject constructor(
         )
     }
 
+    private val progressBundleFlow = combine(
+        progressRepository.observeDashboardProgress(),
+        progressRepository.observeNotificationPreferences(),
+        restTimerController.state
+    ) { dashboard, notifPrefs, restTimer ->
+        Triple(dashboard, notifPrefs, restTimer)
+    }
+
     private val uiFiltersFlow = combine(
         subTabFlow,
         appFilterFlow,
@@ -131,6 +153,7 @@ class HomeViewModel @Inject constructor(
         installedAppsFlow,
         walletSnapshotFlow,
         enforcementSnapshotFlow,
+        progressBundleFlow,
         uiFiltersFlow
     ) { values ->
         val config = values[0] as BlockerConfig
@@ -141,7 +164,9 @@ class HomeViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val walletTuple = values[4] as Triple<Int, Int, WalletSettings>
         val enf = values[5] as EnforcementUiBundle
-        val filters = values[6] as UiFilterBundle
+        @Suppress("UNCHECKED_CAST")
+        val progressTuple = values[6] as Triple<DashboardProgressSummary, NotificationPreferences, RestTimerState>
+        val filters = values[7] as UiFilterBundle
 
         val restrictedMap = enf.restricted.associateBy { it.packageName }
         val studySet = enf.study.map { it.packageName }.toSet()
@@ -162,12 +187,16 @@ class HomeViewModel @Inject constructor(
         val today = Instant.ofEpochMilli(clock.wallTimeMs())
             .atZone(ZoneId.systemDefault())
             .toLocalDate()
+        val todayStr = today.toString()
         val usageStats = UsageStatsAnalytics.summarize(
             rows = enf.usageRows,
             restrictedPackages = restrictedMap.keys,
             today = today,
             weeklyMode = filters.weeklyUsage
         )
+        val todayUsageMap = enf.usageRows
+            .filter { it.localDate == todayStr }
+            .associate { it.packageName to it.foregroundSeconds }
 
         HomeUiState(
             selectedSubTab = filters.tab,
@@ -177,9 +206,13 @@ class HomeViewModel @Inject constructor(
             balanceSeconds = walletTuple.first,
             spentTodaySeconds = walletTuple.second,
             walletSettings = walletTuple.third,
+            dashboard = progressTuple.first,
+            notificationPreferences = progressTuple.second,
+            restTimerState = progressTuple.third,
             installedApps = filteredApps,
             restrictedApps = restrictedMap,
             studyWhitelistPackages = studySet,
+            todayAppUsageSecondsByPkg = todayUsageMap,
             appFilter = filters.appFilter,
             searchQuery = filters.query,
             isLoadingApps = filters.loading,
@@ -292,6 +325,58 @@ class HomeViewModel @Inject constructor(
     fun toggleTheme() {
         val isDark = preferencesRepository.config.value.isDarkTheme
         preferencesRepository.setDarkTheme(!isDark)
+    }
+
+    fun toggleSleepRoutineDoneToday() {
+        val current = uiState.value.dashboard?.sleepRoutineDoneToday == true
+        viewModelScope.launch {
+            progressRepository.setSleepRoutineDoneToday(!current)
+        }
+    }
+
+    fun togglePriorityTaskCompleted(taskId: Long) {
+        viewModelScope.launch {
+            productivityRepository.toggleTaskCompleted(taskId)
+        }
+    }
+
+    fun saveQuickTask(
+        title: String,
+        notes: String,
+        category: String,
+        priority: TaskPriority,
+        deadlineDate: String?
+    ) {
+        viewModelScope.launch {
+            productivityRepository.saveTask(
+                title = title,
+                notes = notes,
+                category = category,
+                priority = priority,
+                deadlineDate = deadlineDate
+            )
+        }
+    }
+
+    fun saveTodayReflection(content: String) {
+        viewModelScope.launch {
+            progressRepository.saveTodayReflection(content)
+        }
+    }
+
+    fun startQuickRestTimer() {
+        val defaultSeconds = restTimerController.state.value.defaultRestSeconds
+        restTimerController.start(defaultSeconds, nextExerciseName = null)
+    }
+
+    fun skipQuickRestTimer() {
+        restTimerController.skip()
+    }
+
+    fun updateNotificationPreferences(prefs: NotificationPreferences) {
+        viewModelScope.launch {
+            progressRepository.updateNotificationPreferences(prefs)
+        }
     }
 
     private data class EnforcementUiBundle(

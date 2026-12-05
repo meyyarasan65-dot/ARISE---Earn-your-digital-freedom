@@ -57,6 +57,11 @@ class BlockerPreferencesRepository @Inject constructor(
         _config.update { it.copy(isDarkTheme = isDark) }
     }
 
+    fun resetToDefaults() {
+        prefs.edit().clear().apply()
+        _config.value = readConfig()
+    }
+
     fun updateServiceHealth(transform: (ServiceHealthState) -> ServiceHealthState) {
         _serviceHealth.update(transform)
     }

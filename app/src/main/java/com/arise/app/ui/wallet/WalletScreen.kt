@@ -297,7 +297,7 @@ fun WalletScreen(
 }
 
 @Composable
-private fun WalletRulesDialog(
+fun WalletRulesDialog(
     initial: WalletSettings,
     onDismiss: () -> Unit,
     onSave: (WalletSettings) -> Unit
@@ -411,7 +411,7 @@ private fun WalletRulesDialog(
 }
 
 @Composable
-private fun ConversionRatesDialog(
+fun ConversionRatesDialog(
     exercises: List<Exercise>,
     onDismiss: () -> Unit,
     onUpdateRate: (Exercise, Int) -> Unit

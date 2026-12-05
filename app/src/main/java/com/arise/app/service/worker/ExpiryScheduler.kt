@@ -25,6 +25,12 @@ class ExpiryScheduler @Inject constructor(
         scheduleDailyPeriodicFallback()
     }
 
+    fun cancelScheduled() {
+        val workManager = WorkManager.getInstance(context)
+        workManager.cancelUniqueWork(UNIQUE_MIDNIGHT_WORK)
+        workManager.cancelUniqueWork(UNIQUE_PERIODIC_WORK)
+    }
+
     fun scheduleNextMidnight() {
         val zone = ZoneId.systemDefault()
         val nowZoned = Instant.ofEpochMilli(clock.wallTimeMs()).atZone(zone)

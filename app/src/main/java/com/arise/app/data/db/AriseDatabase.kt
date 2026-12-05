@@ -5,24 +5,29 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.arise.app.data.db.dao.BackupDao
 import com.arise.app.data.db.dao.CreditLedgerDao
 import com.arise.app.data.db.dao.EnforcementDao
 import com.arise.app.data.db.dao.ExerciseDao
 import com.arise.app.data.db.dao.PersonalRecordDao
 import com.arise.app.data.db.dao.ProductivityDao
+import com.arise.app.data.db.dao.ProgressDao
 import com.arise.app.data.db.dao.RoutineDao
 import com.arise.app.data.db.dao.WalletSettingsDao
 import com.arise.app.data.db.dao.WorkoutDao
 import com.arise.app.data.db.entity.AppUsageDailyEntity
 import com.arise.app.data.db.entity.CreditLedgerEntity
+import com.arise.app.data.db.entity.DailyReflectionEntity
 import com.arise.app.data.db.entity.ExerciseEntity
 import com.arise.app.data.db.entity.FocusSessionEntity
 import com.arise.app.data.db.entity.ManualOverrideEntity
+import com.arise.app.data.db.entity.NotificationSettingsEntity
 import com.arise.app.data.db.entity.PersonalRecordEntity
 import com.arise.app.data.db.entity.RestDayEntity
 import com.arise.app.data.db.entity.RestrictedAppEntity
 import com.arise.app.data.db.entity.RoutineEntity
 import com.arise.app.data.db.entity.RoutineExerciseEntity
+import com.arise.app.data.db.entity.SleepLogEntity
 import com.arise.app.data.db.entity.StudyWhitelistAppEntity
 import com.arise.app.data.db.entity.TaskEntity
 import com.arise.app.data.db.entity.WalletSettingsEntity
@@ -45,9 +50,12 @@ import com.arise.app.data.db.entity.WorkoutSetEntity
         ManualOverrideEntity::class,
         TaskEntity::class,
         FocusSessionEntity::class,
-        RestDayEntity::class
+        RestDayEntity::class,
+        SleepLogEntity::class,
+        DailyReflectionEntity::class,
+        NotificationSettingsEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(AriseConverters::class)
@@ -60,6 +68,8 @@ abstract class AriseDatabase : RoomDatabase() {
     abstract fun walletSettingsDao(): WalletSettingsDao
     abstract fun enforcementDao(): EnforcementDao
     abstract fun productivityDao(): ProductivityDao
+    abstract fun progressDao(): ProgressDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         const val DATABASE_NAME = "arise.db"
@@ -272,6 +282,60 @@ abstract class AriseDatabase : RoomDatabase() {
                         `note` TEXT NOT NULL,
                         `createdAtEpochMs` INTEGER NOT NULL,
                         PRIMARY KEY(`localDate`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sleep_logs` (
+                        `localDate` TEXT NOT NULL,
+                        `completed` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`localDate`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `daily_reflections` (
+                        `localDate` TEXT NOT NULL,
+                        `content` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`localDate`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `notification_settings` (
+                        `id` INTEGER NOT NULL,
+                        `workoutReminderEnabled` INTEGER NOT NULL,
+                        `workoutHour` INTEGER NOT NULL,
+                        `workoutMinute` INTEGER NOT NULL,
+                        `restTimerEndEnabled` INTEGER NOT NULL,
+                        `focusCompleteEnabled` INTEGER NOT NULL,
+                        `studyReminderEnabled` INTEGER NOT NULL,
+                        `studyHour` INTEGER NOT NULL,
+                        `studyMinute` INTEGER NOT NULL,
+                        `allowanceWarningsEnabled` INTEGER NOT NULL,
+                        `pendingPriorityDeadlineEnabled` INTEGER NOT NULL,
+                        `priorityHour` INTEGER NOT NULL,
+                        `priorityMinute` INTEGER NOT NULL,
+                        `bedtimeReminderEnabled` INTEGER NOT NULL,
+                        `bedtimeHour` INTEGER NOT NULL,
+                        `bedtimeMinute` INTEGER NOT NULL,
+                        `wakeUpReminderEnabled` INTEGER NOT NULL,
+                        `wakeHour` INTEGER NOT NULL,
+                        `wakeMinute` INTEGER NOT NULL,
+                        `dailyReflectionEnabled` INTEGER NOT NULL,
+                        `reflectionHour` INTEGER NOT NULL,
+                        `reflectionMinute` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
                     )
                     """.trimIndent()
                 )
