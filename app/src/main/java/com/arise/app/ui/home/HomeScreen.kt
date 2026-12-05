@@ -77,6 +77,10 @@ import java.util.Locale
 fun HomeScreen(
     onOpenPermissions: () -> Unit,
     onNavigateToTab: (AriseTab) -> Unit = {},
+    onOpenJournal: () -> Unit = {},
+    onOpenSleepRoutine: () -> Unit = {},
+    onOpenGoals: () -> Unit = {},
+    onOpenAnalytics: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -171,6 +175,10 @@ fun HomeScreen(
                 onStartRestTimer = viewModel::startQuickRestTimer,
                 onSkipRestTimer = viewModel::skipQuickRestTimer,
                 onWriteReflection = { showReflectionDialog = true },
+                onOpenJournal = onOpenJournal,
+                onOpenSleepRoutine = onOpenSleepRoutine,
+                onOpenGoals = onOpenGoals,
+                onOpenAnalytics = onOpenAnalytics,
                 onOpenAppInfo = {
                     context.startActivity(viewModel.permissionHelper.appDetailsSettingsIntent())
                 }
@@ -263,6 +271,10 @@ private fun HomeOverviewTab(
     onStartRestTimer: () -> Unit,
     onSkipRestTimer: () -> Unit,
     onWriteReflection: () -> Unit,
+    onOpenJournal: () -> Unit,
+    onOpenSleepRoutine: () -> Unit,
+    onOpenGoals: () -> Unit,
+    onOpenAnalytics: () -> Unit,
     onOpenAppInfo: () -> Unit
 ) {
     val intervalOptions = listOf(2, 3, 5, 8, 10)
@@ -302,7 +314,11 @@ private fun HomeOverviewTab(
                 onOpenWallet = onOpenWallet,
                 onStartRestTimer = onStartRestTimer,
                 onSkipRestTimer = onSkipRestTimer,
-                onWriteReflection = onWriteReflection
+                onWriteReflection = onWriteReflection,
+                onOpenJournal = onOpenJournal,
+                onOpenSleepRoutine = onOpenSleepRoutine,
+                onOpenGoals = onOpenGoals,
+                onOpenAnalytics = onOpenAnalytics
             )
         }
 

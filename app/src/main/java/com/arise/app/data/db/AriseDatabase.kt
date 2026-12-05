@@ -10,6 +10,7 @@ import com.arise.app.data.db.dao.CreditLedgerDao
 import com.arise.app.data.db.dao.EnforcementDao
 import com.arise.app.data.db.dao.ExerciseDao
 import com.arise.app.data.db.dao.PersonalRecordDao
+import com.arise.app.data.db.dao.Phase7Dao
 import com.arise.app.data.db.dao.ProductivityDao
 import com.arise.app.data.db.dao.ProgressDao
 import com.arise.app.data.db.dao.RoutineDao
@@ -20,6 +21,8 @@ import com.arise.app.data.db.entity.CreditLedgerEntity
 import com.arise.app.data.db.entity.DailyReflectionEntity
 import com.arise.app.data.db.entity.ExerciseEntity
 import com.arise.app.data.db.entity.FocusSessionEntity
+import com.arise.app.data.db.entity.GoalEntity
+import com.arise.app.data.db.entity.GoalMilestoneEntity
 import com.arise.app.data.db.entity.ManualOverrideEntity
 import com.arise.app.data.db.entity.NotificationSettingsEntity
 import com.arise.app.data.db.entity.PersonalRecordEntity
@@ -28,6 +31,7 @@ import com.arise.app.data.db.entity.RestrictedAppEntity
 import com.arise.app.data.db.entity.RoutineEntity
 import com.arise.app.data.db.entity.RoutineExerciseEntity
 import com.arise.app.data.db.entity.SleepLogEntity
+import com.arise.app.data.db.entity.SleepRoutineStepEntity
 import com.arise.app.data.db.entity.StudyWhitelistAppEntity
 import com.arise.app.data.db.entity.TaskEntity
 import com.arise.app.data.db.entity.WalletSettingsEntity
@@ -53,9 +57,12 @@ import com.arise.app.data.db.entity.WorkoutSetEntity
         RestDayEntity::class,
         SleepLogEntity::class,
         DailyReflectionEntity::class,
-        NotificationSettingsEntity::class
+        NotificationSettingsEntity::class,
+        GoalEntity::class,
+        GoalMilestoneEntity::class,
+        SleepRoutineStepEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 @TypeConverters(AriseConverters::class)
@@ -70,6 +77,7 @@ abstract class AriseDatabase : RoomDatabase() {
     abstract fun productivityDao(): ProductivityDao
     abstract fun progressDao(): ProgressDao
     abstract fun backupDao(): BackupDao
+    abstract fun phase7Dao(): Phase7Dao
 
     companion object {
         const val DATABASE_NAME = "arise.db"
@@ -336,6 +344,51 @@ abstract class AriseDatabase : RoomDatabase() {
                         `reflectionHour` INTEGER NOT NULL,
                         `reflectionMinute` INTEGER NOT NULL,
                         PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `goals` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `targetDate` TEXT,
+                        `isCompleted` INTEGER NOT NULL,
+                        `completedAtEpochMs` INTEGER,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `goal_milestones` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `goalId` INTEGER NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `sortOrder` INTEGER NOT NULL,
+                        `isCompleted` INTEGER NOT NULL,
+                        `completedAtEpochMs` INTEGER,
+                        FOREIGN KEY(`goalId`) REFERENCES `goals`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_goal_milestones_goalId` ON `goal_milestones` (`goalId`)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sleep_routine_steps` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `sortOrder` INTEGER NOT NULL,
+                        `lastCompletedDate` TEXT,
+                        `createdAtEpochMs` INTEGER NOT NULL
                     )
                     """.trimIndent()
                 )

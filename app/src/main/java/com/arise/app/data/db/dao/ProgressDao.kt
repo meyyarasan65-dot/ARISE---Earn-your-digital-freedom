@@ -23,8 +23,14 @@ interface ProgressDao {
     @Query("SELECT * FROM daily_reflections WHERE localDate = :localDate LIMIT 1")
     fun observeReflection(localDate: String): Flow<DailyReflectionEntity?>
 
+    @Query("SELECT * FROM daily_reflections ORDER BY localDate DESC")
+    fun observeAllReflections(): Flow<List<DailyReflectionEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertReflection(entity: DailyReflectionEntity)
+
+    @Query("DELETE FROM daily_reflections WHERE localDate = :localDate")
+    suspend fun deleteReflection(localDate: String)
 
     @Query("SELECT * FROM notification_settings WHERE id = 1")
     fun observeNotificationSettings(): Flow<NotificationSettingsEntity?>

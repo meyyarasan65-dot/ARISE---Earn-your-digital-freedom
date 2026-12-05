@@ -380,7 +380,11 @@ fun QuickActionsCard(
     onOpenWallet: () -> Unit,
     onStartRestTimer: () -> Unit,
     onSkipRestTimer: () -> Unit,
-    onWriteReflection: () -> Unit
+    onWriteReflection: () -> Unit,
+    onOpenJournal: () -> Unit,
+    onOpenSleepRoutine: () -> Unit,
+    onOpenGoals: () -> Unit,
+    onOpenAnalytics: () -> Unit
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -432,6 +436,18 @@ fun QuickActionsCard(
                 }
                 OutlinedButton(onClick = onWriteReflection, shape = RoundedCornerShape(10.dp)) {
                     Text("Write reflection")
+                }
+                OutlinedButton(onClick = onOpenJournal, shape = RoundedCornerShape(10.dp)) {
+                    Text("View journal")
+                }
+                OutlinedButton(onClick = onOpenSleepRoutine, shape = RoundedCornerShape(10.dp)) {
+                    Text("Sleep routine")
+                }
+                OutlinedButton(onClick = onOpenGoals, shape = RoundedCornerShape(10.dp)) {
+                    Text("Goals")
+                }
+                OutlinedButton(onClick = onOpenAnalytics, shape = RoundedCornerShape(10.dp)) {
+                    Text("Analytics")
                 }
             }
         }

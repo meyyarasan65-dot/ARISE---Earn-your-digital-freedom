@@ -5,6 +5,8 @@ import com.arise.app.data.db.entity.CreditLedgerEntity
 import com.arise.app.data.db.entity.DailyReflectionEntity
 import com.arise.app.data.db.entity.ExerciseEntity
 import com.arise.app.data.db.entity.FocusSessionEntity
+import com.arise.app.data.db.entity.GoalEntity
+import com.arise.app.data.db.entity.GoalMilestoneEntity
 import com.arise.app.data.db.entity.ManualOverrideEntity
 import com.arise.app.data.db.entity.NotificationSettingsEntity
 import com.arise.app.data.db.entity.PersonalRecordEntity
@@ -13,6 +15,7 @@ import com.arise.app.data.db.entity.RestrictedAppEntity
 import com.arise.app.data.db.entity.RoutineEntity
 import com.arise.app.data.db.entity.RoutineExerciseEntity
 import com.arise.app.data.db.entity.SleepLogEntity
+import com.arise.app.data.db.entity.SleepRoutineStepEntity
 import com.arise.app.data.db.entity.StudyWhitelistAppEntity
 import com.arise.app.data.db.entity.TaskEntity
 import com.arise.app.data.db.entity.WalletSettingsEntity
@@ -39,7 +42,7 @@ data class AriseBackupPreferences(
 
 data class AriseBackupPayload(
     val formatVersion: Int = CURRENT_FORMAT_VERSION,
-    val dbSchemaVersion: Int = 5,
+    val dbSchemaVersion: Int = 6,
     val exportedAtEpochMs: Long,
     val expectedBalanceSeconds: Int,
     val preferences: AriseBackupPreferences,
@@ -60,7 +63,10 @@ data class AriseBackupPayload(
     val restDays: List<RestDayEntity>,
     val sleepLogs: List<SleepLogEntity>,
     val dailyReflections: List<DailyReflectionEntity>,
-    val notificationSettings: List<NotificationSettingsEntity>
+    val notificationSettings: List<NotificationSettingsEntity>,
+    val goals: List<GoalEntity> = emptyList(),
+    val goalMilestones: List<GoalMilestoneEntity> = emptyList(),
+    val sleepRoutineSteps: List<SleepRoutineStepEntity> = emptyList()
 ) {
     companion object {
         const val APP_MARKER = "ARISE"
@@ -314,6 +320,38 @@ object AriseBackupCodec {
                     "reflectionHour" to it.reflectionHour,
                     "reflectionMinute" to it.reflectionMinute
                 )
+            },
+            "goals" to payload.goals.map {
+                mapOf(
+                    "id" to it.id,
+                    "title" to it.title,
+                    "description" to it.description,
+                    "category" to it.category,
+                    "targetDate" to it.targetDate,
+                    "isCompleted" to it.isCompleted,
+                    "completedAtEpochMs" to it.completedAtEpochMs,
+                    "createdAtEpochMs" to it.createdAtEpochMs,
+                    "updatedAtEpochMs" to it.updatedAtEpochMs
+                )
+            },
+            "goalMilestones" to payload.goalMilestones.map {
+                mapOf(
+                    "id" to it.id,
+                    "goalId" to it.goalId,
+                    "title" to it.title,
+                    "sortOrder" to it.sortOrder,
+                    "isCompleted" to it.isCompleted,
+                    "completedAtEpochMs" to it.completedAtEpochMs
+                )
+            },
+            "sleepRoutineSteps" to payload.sleepRoutineSteps.map {
+                mapOf(
+                    "id" to it.id,
+                    "title" to it.title,
+                    "sortOrder" to it.sortOrder,
+                    "lastCompletedDate" to it.lastCompletedDate,
+                    "createdAtEpochMs" to it.createdAtEpochMs
+                )
             }
         )
         return SimpleJson.encode(root)
@@ -364,7 +402,7 @@ object AriseBackupCodec {
 
         return AriseBackupPayload(
             formatVersion = formatVersion,
-            dbSchemaVersion = root.int("dbSchemaVersion", 5),
+            dbSchemaVersion = root.int("dbSchemaVersion", 6),
             exportedAtEpochMs = root.long("exportedAtEpochMs"),
             expectedBalanceSeconds = expectedBalance,
             preferences = preferences,
@@ -580,6 +618,38 @@ object AriseBackupCodec {
                     dailyReflectionEnabled = m.bool("dailyReflectionEnabled", false),
                     reflectionHour = m.int("reflectionHour", 21),
                     reflectionMinute = m.int("reflectionMinute", 0)
+                )
+            },
+            goals = root.objList("goals").map { m ->
+                GoalEntity(
+                    id = m.long("id"),
+                    title = m.str("title"),
+                    description = m.str("description", ""),
+                    category = m.str("category", "Discipline"),
+                    targetDate = m.optStr("targetDate"),
+                    isCompleted = m.bool("isCompleted", false),
+                    completedAtEpochMs = m.optLong("completedAtEpochMs"),
+                    createdAtEpochMs = m.long("createdAtEpochMs"),
+                    updatedAtEpochMs = m.long("updatedAtEpochMs")
+                )
+            },
+            goalMilestones = root.objList("goalMilestones").map { m ->
+                GoalMilestoneEntity(
+                    id = m.long("id"),
+                    goalId = m.long("goalId"),
+                    title = m.str("title"),
+                    sortOrder = m.int("sortOrder"),
+                    isCompleted = m.bool("isCompleted", false),
+                    completedAtEpochMs = m.optLong("completedAtEpochMs")
+                )
+            },
+            sleepRoutineSteps = root.objList("sleepRoutineSteps").map { m ->
+                SleepRoutineStepEntity(
+                    id = m.long("id"),
+                    title = m.str("title"),
+                    sortOrder = m.int("sortOrder"),
+                    lastCompletedDate = m.optStr("lastCompletedDate"),
+                    createdAtEpochMs = m.long("createdAtEpochMs")
                 )
             }
         )

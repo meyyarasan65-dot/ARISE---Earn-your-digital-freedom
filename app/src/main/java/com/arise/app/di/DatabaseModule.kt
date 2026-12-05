@@ -8,6 +8,7 @@ import com.arise.app.data.db.dao.CreditLedgerDao
 import com.arise.app.data.db.dao.EnforcementDao
 import com.arise.app.data.db.dao.ExerciseDao
 import com.arise.app.data.db.dao.PersonalRecordDao
+import com.arise.app.data.db.dao.Phase7Dao
 import com.arise.app.data.db.dao.ProductivityDao
 import com.arise.app.data.db.dao.ProgressDao
 import com.arise.app.data.db.dao.RoutineDao
@@ -38,7 +39,8 @@ object DatabaseModule {
                 AriseDatabase.MIGRATION_1_2,
                 AriseDatabase.MIGRATION_2_3,
                 AriseDatabase.MIGRATION_3_4,
-                AriseDatabase.MIGRATION_4_5
+                AriseDatabase.MIGRATION_4_5,
+                AriseDatabase.MIGRATION_5_6
             )
             .build()
     }
@@ -72,4 +74,7 @@ object DatabaseModule {
 
     @Provides
     fun provideBackupDao(database: AriseDatabase): BackupDao = database.backupDao()
+
+    @Provides
+    fun providePhase7Dao(database: AriseDatabase): Phase7Dao = database.phase7Dao()
 }

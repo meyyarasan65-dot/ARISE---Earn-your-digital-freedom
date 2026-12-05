@@ -10,6 +10,8 @@ import com.arise.app.data.db.entity.CreditLedgerEntity
 import com.arise.app.data.db.entity.DailyReflectionEntity
 import com.arise.app.data.db.entity.ExerciseEntity
 import com.arise.app.data.db.entity.FocusSessionEntity
+import com.arise.app.data.db.entity.GoalEntity
+import com.arise.app.data.db.entity.GoalMilestoneEntity
 import com.arise.app.data.db.entity.ManualOverrideEntity
 import com.arise.app.data.db.entity.NotificationSettingsEntity
 import com.arise.app.data.db.entity.PersonalRecordEntity
@@ -18,6 +20,7 @@ import com.arise.app.data.db.entity.RestrictedAppEntity
 import com.arise.app.data.db.entity.RoutineEntity
 import com.arise.app.data.db.entity.RoutineExerciseEntity
 import com.arise.app.data.db.entity.SleepLogEntity
+import com.arise.app.data.db.entity.SleepRoutineStepEntity
 import com.arise.app.data.db.entity.StudyWhitelistAppEntity
 import com.arise.app.data.db.entity.TaskEntity
 import com.arise.app.data.db.entity.WalletSettingsEntity
@@ -80,6 +83,15 @@ interface BackupDao {
     @Query("SELECT * FROM notification_settings ORDER BY id ASC")
     suspend fun getAllNotificationSettings(): List<NotificationSettingsEntity>
 
+    @Query("SELECT * FROM goals ORDER BY id ASC")
+    suspend fun getAllGoals(): List<GoalEntity>
+
+    @Query("SELECT * FROM goal_milestones ORDER BY id ASC")
+    suspend fun getAllGoalMilestones(): List<GoalMilestoneEntity>
+
+    @Query("SELECT * FROM sleep_routine_steps ORDER BY id ASC")
+    suspend fun getAllSleepRoutineSteps(): List<SleepRoutineStepEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExercises(items: List<ExerciseEntity>)
 
@@ -133,6 +145,15 @@ interface BackupDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertNotificationSettings(items: List<NotificationSettingsEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGoals(items: List<GoalEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGoalMilestones(items: List<GoalMilestoneEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSleepRoutineSteps(items: List<SleepRoutineStepEntity>)
 
     @Query("DELETE FROM personal_records")
     suspend fun clearPersonalRecords()
@@ -188,6 +209,15 @@ interface BackupDao {
     @Query("DELETE FROM notification_settings")
     suspend fun clearNotificationSettings()
 
+    @Query("DELETE FROM goal_milestones")
+    suspend fun clearGoalMilestones()
+
+    @Query("DELETE FROM goals")
+    suspend fun clearGoals()
+
+    @Query("DELETE FROM sleep_routine_steps")
+    suspend fun clearSleepRoutineSteps()
+
     @Transaction
     suspend fun clearAllTablesInOrder() {
         clearPersonalRecords()
@@ -208,5 +238,8 @@ interface BackupDao {
         clearSleepLogs()
         clearDailyReflections()
         clearNotificationSettings()
+        clearGoalMilestones()
+        clearGoals()
+        clearSleepRoutineSteps()
     }
 }

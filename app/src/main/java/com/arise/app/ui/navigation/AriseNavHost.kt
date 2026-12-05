@@ -20,6 +20,10 @@ import com.arise.app.ui.home.HomeScreen
 import com.arise.app.ui.focus.FocusScreen
 import com.arise.app.ui.onboarding.PermissionOnboardingScreen
 import com.arise.app.ui.more.MoreScreen
+import com.arise.app.ui.phase7.AnalyticsScreen
+import com.arise.app.ui.phase7.GoalsScreen
+import com.arise.app.ui.phase7.ReflectionJournalScreen
+import com.arise.app.ui.phase7.SleepRoutineScreen
 import com.arise.app.ui.train.TrainScreen
 import com.arise.app.ui.wallet.WalletScreen
 
@@ -35,6 +39,10 @@ enum class AriseTab(
 }
 
 private const val ROUTE_ONBOARDING = "onboarding"
+private const val ROUTE_JOURNAL = "phase7/journal"
+private const val ROUTE_SLEEP = "phase7/sleep"
+private const val ROUTE_GOALS = "phase7/goals"
+private const val ROUTE_ANALYTICS = "phase7/analytics"
 
 @Composable
 fun AriseAppShell(
@@ -62,7 +70,7 @@ fun AriseAppShell(
         }
     }
 
-    val showBottomBar = currentRoute != ROUTE_ONBOARDING
+    val showBottomBar = currentRoute in AriseTab.entries.map { it.route }
 
     Scaffold(
         bottomBar = {
@@ -124,7 +132,11 @@ fun AriseAppShell(
                             launchSingleTop = true
                             restoreState = true
                         }
-                    }
+                    },
+                    onOpenJournal = { navController.navigate(ROUTE_JOURNAL) },
+                    onOpenSleepRoutine = { navController.navigate(ROUTE_SLEEP) },
+                    onOpenGoals = { navController.navigate(ROUTE_GOALS) },
+                    onOpenAnalytics = { navController.navigate(ROUTE_ANALYTICS) }
                 )
             }
             composable(AriseTab.TRAIN.route) {
@@ -159,8 +171,24 @@ fun AriseAppShell(
                             launchSingleTop = true
                             restoreState = true
                         }
-                    }
+                    },
+                    onOpenJournal = { navController.navigate(ROUTE_JOURNAL) },
+                    onOpenSleepRoutine = { navController.navigate(ROUTE_SLEEP) },
+                    onOpenGoals = { navController.navigate(ROUTE_GOALS) },
+                    onOpenAnalytics = { navController.navigate(ROUTE_ANALYTICS) }
                 )
+            }
+            composable(ROUTE_JOURNAL) {
+                ReflectionJournalScreen(onBack = { navController.popBackStack() })
+            }
+            composable(ROUTE_SLEEP) {
+                SleepRoutineScreen(onBack = { navController.popBackStack() })
+            }
+            composable(ROUTE_GOALS) {
+                GoalsScreen(onBack = { navController.popBackStack() })
+            }
+            composable(ROUTE_ANALYTICS) {
+                AnalyticsScreen(onBack = { navController.popBackStack() })
             }
         }
     }

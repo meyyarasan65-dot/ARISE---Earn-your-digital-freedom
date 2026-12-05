@@ -62,6 +62,10 @@ import com.arise.app.ui.wallet.WalletRulesDialog
 fun MoreScreen(
     onOpenPermissions: () -> Unit,
     onNavigateToTab: (AriseTab) -> Unit,
+    onOpenJournal: () -> Unit = {},
+    onOpenSleepRoutine: () -> Unit = {},
+    onOpenGoals: () -> Unit = {},
+    onOpenAnalytics: () -> Unit = {},
     viewModel: MoreViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -105,6 +109,45 @@ fun MoreScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+
+        item {
+            SettingsCard(title = "JOURNAL, HABITS, GOALS & ANALYTICS") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = onOpenJournal,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Reflections")
+                    }
+                    OutlinedButton(
+                        onClick = onOpenSleepRoutine,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Sleep routine")
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onOpenGoals,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Goals")
+                    }
+                    OutlinedButton(
+                        onClick = onOpenAnalytics,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Analytics")
+                    }
+                }
             }
         }
 

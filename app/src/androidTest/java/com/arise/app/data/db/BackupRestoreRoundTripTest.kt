@@ -10,6 +10,8 @@ import com.arise.app.data.db.entity.CreditLedgerEntity
 import com.arise.app.data.db.entity.DailyReflectionEntity
 import com.arise.app.data.db.entity.ExerciseEntity
 import com.arise.app.data.db.entity.FocusSessionEntity
+import com.arise.app.data.db.entity.GoalEntity
+import com.arise.app.data.db.entity.GoalMilestoneEntity
 import com.arise.app.data.db.entity.ManualOverrideEntity
 import com.arise.app.data.db.entity.NotificationSettingsEntity
 import com.arise.app.data.db.entity.PersonalRecordEntity
@@ -18,6 +20,7 @@ import com.arise.app.data.db.entity.RestrictedAppEntity
 import com.arise.app.data.db.entity.RoutineEntity
 import com.arise.app.data.db.entity.RoutineExerciseEntity
 import com.arise.app.data.db.entity.SleepLogEntity
+import com.arise.app.data.db.entity.SleepRoutineStepEntity
 import com.arise.app.data.db.entity.StudyWhitelistAppEntity
 import com.arise.app.data.db.entity.TaskEntity
 import com.arise.app.data.db.entity.WalletSettingsEntity
@@ -325,6 +328,38 @@ class BackupRestoreRoundTripTest {
                     reflectionHour = 21,
                     reflectionMinute = 0
                 )
+            ),
+            goals = listOf(
+                GoalEntity(
+                    id = 100L,
+                    title = "Run 5K under 24 min",
+                    description = "Consistent conditioning",
+                    category = "Training",
+                    targetDate = "2026-05-15",
+                    isCompleted = false,
+                    completedAtEpochMs = null,
+                    createdAtEpochMs = 1_000L,
+                    updatedAtEpochMs = 2_000L
+                )
+            ),
+            goalMilestones = listOf(
+                GoalMilestoneEntity(
+                    id = 101L,
+                    goalId = 100L,
+                    title = "3K steady pace",
+                    sortOrder = 0,
+                    isCompleted = true,
+                    completedAtEpochMs = 1_500L
+                )
+            ),
+            sleepRoutineSteps = listOf(
+                SleepRoutineStepEntity(
+                    id = 102L,
+                    title = "Charge phone outside bedroom",
+                    sortOrder = 0,
+                    lastCompletedDate = "2026-04-06",
+                    createdAtEpochMs = 1_000L
+                )
             )
         )
 
@@ -351,7 +386,10 @@ class BackupRestoreRoundTripTest {
                 restDays = backupDao.getAllRestDays(),
                 sleepLogs = backupDao.getAllSleepLogs(),
                 dailyReflections = backupDao.getAllDailyReflections(),
-                notificationSettings = backupDao.getAllNotificationSettings()
+                notificationSettings = backupDao.getAllNotificationSettings(),
+                goals = backupDao.getAllGoals(),
+                goalMilestones = backupDao.getAllGoalMilestones(),
+                sleepRoutineSteps = backupDao.getAllSleepRoutineSteps()
             )
         )
 
@@ -386,6 +424,9 @@ class BackupRestoreRoundTripTest {
         assertEquals(initialPayload.sleepLogs, backupDao.getAllSleepLogs())
         assertEquals(initialPayload.dailyReflections, backupDao.getAllDailyReflections())
         assertEquals(initialPayload.notificationSettings, backupDao.getAllNotificationSettings())
+        assertEquals(initialPayload.goals, backupDao.getAllGoals())
+        assertEquals(initialPayload.goalMilestones, backupDao.getAllGoalMilestones())
+        assertEquals(initialPayload.sleepRoutineSteps, backupDao.getAllSleepRoutineSteps())
     }
 
     private suspend fun insertPayload(backupDao: com.arise.app.data.db.dao.BackupDao, payload: AriseBackupPayload) {
@@ -407,5 +448,8 @@ class BackupRestoreRoundTripTest {
         backupDao.insertSleepLogs(payload.sleepLogs)
         backupDao.insertDailyReflections(payload.dailyReflections)
         backupDao.insertNotificationSettings(payload.notificationSettings)
+        backupDao.insertGoals(payload.goals)
+        backupDao.insertGoalMilestones(payload.goalMilestones)
+        backupDao.insertSleepRoutineSteps(payload.sleepRoutineSteps)
     }
 }

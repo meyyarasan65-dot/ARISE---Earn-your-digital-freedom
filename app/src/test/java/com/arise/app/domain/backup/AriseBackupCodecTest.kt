@@ -5,6 +5,8 @@ import com.arise.app.data.db.entity.CreditLedgerEntity
 import com.arise.app.data.db.entity.DailyReflectionEntity
 import com.arise.app.data.db.entity.ExerciseEntity
 import com.arise.app.data.db.entity.FocusSessionEntity
+import com.arise.app.data.db.entity.GoalEntity
+import com.arise.app.data.db.entity.GoalMilestoneEntity
 import com.arise.app.data.db.entity.ManualOverrideEntity
 import com.arise.app.data.db.entity.NotificationSettingsEntity
 import com.arise.app.data.db.entity.PersonalRecordEntity
@@ -13,6 +15,7 @@ import com.arise.app.data.db.entity.RestrictedAppEntity
 import com.arise.app.data.db.entity.RoutineEntity
 import com.arise.app.data.db.entity.RoutineExerciseEntity
 import com.arise.app.data.db.entity.SleepLogEntity
+import com.arise.app.data.db.entity.SleepRoutineStepEntity
 import com.arise.app.data.db.entity.StudyWhitelistAppEntity
 import com.arise.app.data.db.entity.TaskEntity
 import com.arise.app.data.db.entity.WalletSettingsEntity
@@ -305,6 +308,38 @@ class AriseBackupCodecTest {
                     dailyReflectionEnabled = true,
                     reflectionHour = 21,
                     reflectionMinute = 30
+                )
+            ),
+            goals = listOf(
+                GoalEntity(
+                    id = 1L,
+                    title = "Complete DSA Sheet",
+                    description = "All core topics",
+                    category = "Study",
+                    targetDate = "2026-06-01",
+                    isCompleted = false,
+                    completedAtEpochMs = null,
+                    createdAtEpochMs = 5_000L,
+                    updatedAtEpochMs = 6_000L
+                )
+            ),
+            goalMilestones = listOf(
+                GoalMilestoneEntity(
+                    id = 1L,
+                    goalId = 1L,
+                    title = "Trees & Graphs",
+                    sortOrder = 0,
+                    isCompleted = true,
+                    completedAtEpochMs = 5_500L
+                )
+            ),
+            sleepRoutineSteps = listOf(
+                SleepRoutineStepEntity(
+                    id = 1L,
+                    title = "Phone away before 10pm",
+                    sortOrder = 0,
+                    lastCompletedDate = "2026-04-06",
+                    createdAtEpochMs = 4_000L
                 )
             )
         )
