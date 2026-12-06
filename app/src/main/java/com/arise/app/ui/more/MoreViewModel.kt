@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -103,19 +104,19 @@ class MoreViewModel @Inject constructor(
             feedbackMessage = actionState.feedbackMessage,
             feedbackIsError = actionState.feedbackIsError
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = MoreUiState()
-    )
-
-    init {
-        refreshInstalledApps()
     }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = MoreUiState()
+        )
 
     fun refreshInstalledApps() {
         viewModelScope.launch {
-            installedAppsFlow.value = installedAppsRepository.getLaunchableApps()
+            if (installedAppsFlow.value.isEmpty()) {
+                installedAppsFlow.value = installedAppsRepository.getLaunchableApps()
+            }
         }
     }
 

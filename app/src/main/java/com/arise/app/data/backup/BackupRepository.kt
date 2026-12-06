@@ -143,6 +143,7 @@ class BackupRepository @Inject constructor(
         exerciseRepository.setAutoSeedSuppressed(payload.exercises.isEmpty())
         phase7Repository.setDefaultSleepSeedSuppressed(payload.sleepRoutineSteps.isEmpty())
 
+        progressRepository.resetXpBaseline()
         progressRepository.syncScheduledReminders()
         expiryScheduler.schedule()
 
@@ -188,6 +189,7 @@ class BackupRepository @Inject constructor(
         restTimerController.setAutoStartAfterSet(true)
         exerciseRepository.setAutoSeedSuppressed(true)
         phase7Repository.setDefaultSleepSeedSuppressed(true)
+        progressRepository.resetXpBaseline()
     }
 
     suspend fun restoreStarterExercises() {

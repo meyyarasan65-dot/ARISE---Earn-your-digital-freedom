@@ -24,6 +24,7 @@ import com.arise.app.domain.training.WorkoutHistoryAggregator
 import com.arise.app.domain.wallet.WorkoutRewardResult
 import com.arise.app.service.timer.RestTimerController
 import com.arise.app.service.timer.RestTimerState
+import com.arise.app.ui.animation.AnimationController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -69,6 +70,7 @@ class TrainViewModel @Inject constructor(
     private val workoutRepository: WorkoutRepository,
     private val walletRepository: WalletRepository,
     private val restTimerController: RestTimerController,
+    private val animationController: AnimationController,
     val clock: MonotonicClock
 ) : ViewModel() {
 
@@ -256,13 +258,33 @@ class TrainViewModel @Inject constructor(
     }
 
     fun finishWorkout(notes: String) {
-        val sessionId = uiState.value.activeSession?.session?.id ?: return
+        val active = uiState.value.activeSession ?: return
+        val sessionId = active.session.id
         viewModelScope.launch {
+            val prevBalanceSec = walletRepository.getBalanceSeconds()
             val finished = workoutRepository.finishSession(sessionId, notes)
             if (finished) {
                 restTimerController.skip()
                 workoutScreenOpenFlow.value = false
                 val reward = walletRepository.awardWorkoutReward(sessionId)
+                val xpEstimate = 100 + active.sets.size * 5
+                animationController.triggerWorkoutComplete(
+                    title = active.session.title,
+                    xpGained = xpEstimate,
+                    progressAfter = 0.8f
+                )
+                if (reward != null && reward.creditedSeconds > 0) {
+                    if (reward.creditedSeconds >= 60) {
+                        animationController.triggerCreditsEarned(
+                            minutesEarned = reward.creditedSeconds / 60,
+                            previousBalanceMinutes = prevBalanceSec / 60,
+                            newBalanceMinutes = reward.newBalanceSeconds / 60
+                        )
+                    }
+                    if (prevBalanceSec <= 0 && reward.newBalanceSeconds > 0) {
+                        animationController.triggerAppUnlocked("Restricted Apps")
+                    }
+                }
                 if (reward != null && reward.lines.isNotEmpty()) {
                     pendingRewardFlow.value = reward
                 } else {

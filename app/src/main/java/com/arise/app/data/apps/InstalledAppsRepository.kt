@@ -9,6 +9,8 @@ import com.arise.app.domain.blocker.EssentialWhitelist
 import com.arise.app.domain.model.InstalledAppInfo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,6 +20,9 @@ class InstalledAppsRepository @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
     private val packageManager: PackageManager = context.packageManager
+    private val cacheMutex = Mutex()
+    @Volatile
+    private var cachedLaunchableApps: List<InstalledAppInfo>? = null
 
     fun resolveDynamicEssentialPackages(): Set<String> {
         val essentials = mutableSetOf<String>()
@@ -35,26 +40,38 @@ class InstalledAppsRepository @Inject constructor(
         return essentials
     }
 
-    suspend fun getLaunchableApps(): List<InstalledAppInfo> = withContext(Dispatchers.IO) {
-        val dynamicEssentials = resolveDynamicEssentialPackages()
-        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val resolved = packageManager.queryIntentActivities(launcherIntent, 0)
-
-        resolved.asSequence()
-            .mapNotNull { info ->
-                val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
-                val label = info.loadLabel(packageManager)?.toString()?.trim().orEmpty()
-                    .ifBlank { pkg }
-                InstalledAppInfo(
-                    packageName = pkg,
-                    label = label,
-                    isEssential = EssentialWhitelist.isEssential(pkg, dynamicEssentials)
-                )
+    suspend fun getLaunchableApps(forceRefresh: Boolean = false): List<InstalledAppInfo> {
+        if (!forceRefresh) {
+            cachedLaunchableApps?.let { return it }
+        }
+        return cacheMutex.withLock {
+            if (!forceRefresh) {
+                cachedLaunchableApps?.let { return@withLock it }
             }
-            .distinctBy { it.packageName }
-            .filterNot { it.packageName == EssentialWhitelist.ARISE_PACKAGE }
-            .sortedWith(compareBy<InstalledAppInfo> { it.isEssential }.thenBy { it.label.lowercase() })
-            .toList()
+            val loaded = withContext(Dispatchers.IO) {
+                val dynamicEssentials = resolveDynamicEssentialPackages()
+                val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                val resolved = packageManager.queryIntentActivities(launcherIntent, 0)
+
+                resolved.asSequence()
+                    .mapNotNull { info ->
+                        val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
+                        val label = info.loadLabel(packageManager)?.toString()?.trim().orEmpty()
+                            .ifBlank { pkg }
+                        InstalledAppInfo(
+                            packageName = pkg,
+                            label = label,
+                            isEssential = EssentialWhitelist.isEssential(pkg, dynamicEssentials)
+                        )
+                    }
+                    .distinctBy { it.packageName }
+                    .filterNot { it.packageName == EssentialWhitelist.ARISE_PACKAGE }
+                    .sortedWith(compareBy<InstalledAppInfo> { it.isEssential }.thenBy { it.label.lowercase() })
+                    .toList()
+            }
+            cachedLaunchableApps = loaded
+            loaded
+        }
     }
 
     fun getAppLabel(packageName: String): String {

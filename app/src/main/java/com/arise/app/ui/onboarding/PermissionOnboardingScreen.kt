@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +28,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +41,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arise.app.ui.animation.launch.SystemInitAnimation
 import com.arise.app.ui.theme.StatusHealthy
 import com.arise.app.ui.theme.StatusWarning
 
@@ -48,6 +53,7 @@ fun PermissionOnboardingScreen(
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    var showSystemInit by remember { mutableStateOf(false) }
 
     val notificationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -84,13 +90,14 @@ fun PermissionOnboardingScreen(
         context.startActivity(viewModel.permissionHelper.batteryOptimizationIntent())
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .systemBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 24.dp)
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 24.dp)
+        ) {
         Text(
             text = "ARISE",
             style = MaterialTheme.typography.headlineMedium,
@@ -209,7 +216,7 @@ fun PermissionOnboardingScreen(
             }
             else -> {
                 primaryLabel = "Continue to ARISE"
-                primaryAction = onFinished
+                primaryAction = { showSystemInit = true }
             }
         }
 
@@ -233,7 +240,7 @@ fun PermissionOnboardingScreen(
         if (!permissions.coreBlockingReady) {
             Spacer(modifier = Modifier.height(8.dp))
             TextButton(
-                onClick = onFinished,
+                onClick = { showSystemInit = true },
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             ) {
                 Text(
@@ -242,6 +249,15 @@ fun PermissionOnboardingScreen(
                 )
             }
         }
+        }
+
+        SystemInitAnimation(
+            visible = showSystemInit,
+            onFinished = {
+                showSystemInit = false
+                onFinished()
+            }
+        )
     }
 }
 

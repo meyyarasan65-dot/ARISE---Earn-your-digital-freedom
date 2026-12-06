@@ -13,8 +13,8 @@ android {
         applicationId = "com.arise.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 8
-        versionName = "0.7.0-phase7"
+        versionCode = 12
+        versionName = "0.7.4-all-triggers"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

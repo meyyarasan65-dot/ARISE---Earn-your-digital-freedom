@@ -1,6 +1,7 @@
 package com.arise.app.ui.home
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -29,6 +30,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -39,7 +42,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,26 +50,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arise.app.R
+import com.arise.app.core.time.MonotonicClock
 import com.arise.app.domain.model.InstalledAppInfo
 import com.arise.app.domain.model.RestrictedApp
 import com.arise.app.domain.model.RestrictedAppCategory
 import com.arise.app.domain.wallet.CreditFormatters
-import com.arise.app.service.timer.RestTimerStatus
 import com.arise.app.ui.components.AppIconImage
 import com.arise.app.ui.focus.TaskEditorDialog
 import com.arise.app.ui.navigation.AriseTab
+import com.arise.app.ui.theme.AriseTheme
 import com.arise.app.ui.theme.StatusDanger
 import com.arise.app.ui.theme.StatusHealthy
 import com.arise.app.ui.theme.StatusWarning
-import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -104,14 +109,6 @@ fun HomeScreen(
         }
     }
 
-    var nowElapsedMs by remember { mutableStateOf(viewModel.clock.elapsedRealtimeMs()) }
-    LaunchedEffect(state.restTimerState.status, state.restTimerState.endElapsedRealtimeMs) {
-        while (state.restTimerState.status == RestTimerStatus.RUNNING) {
-            nowElapsedMs = viewModel.clock.elapsedRealtimeMs()
-            delay(500L)
-        }
-    }
-
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -120,27 +117,60 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Text(
-                    text = "ARISE",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.primary
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.arise_logo_mark),
+                    contentDescription = "ARISE logo",
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(8.dp))
                 )
-                Text(
-                    text = "EARN YOUR DIGITAL FREEDOM",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column {
+                    Text(
+                        text = "ARISE",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = AriseTheme.colors.workoutLime,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Text(
+                        text = "EARN YOUR DIGITAL FREEDOM",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AriseTheme.colors.secondaryGrey,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                TextButton(onClick = { showNotificationsDialog = true }) {
-                    Text("Alerts")
+                IconButton(onClick = { showNotificationsDialog = true }) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_alerts),
+                        contentDescription = "Notification alerts",
+                        tint = AriseTheme.colors.xpViolet,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
-                TextButton(onClick = viewModel::toggleTheme) {
-                    Text(if (state.config.isDarkTheme) "Light" else "Dark")
+                IconButton(onClick = viewModel::toggleTheme) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_theme),
+                        contentDescription = if (state.config.isDarkTheme) "Switch to light theme" else "Switch to dark theme",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
-                TextButton(onClick = onOpenPermissions) {
-                    Text("Setup")
+                IconButton(onClick = onOpenPermissions) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_shield),
+                        contentDescription = "Permissions and setup",
+                        tint = AriseTheme.colors.focusBlue,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
@@ -150,7 +180,7 @@ fun HomeScreen(
                 Tab(
                     selected = state.selectedSubTab == tab,
                     onClick = { viewModel.selectSubTab(tab) },
-                    text = { Text(tab.label) }
+                    text = { Text(tab.label, maxLines = 1, softWrap = false) }
                 )
             }
         }
@@ -158,7 +188,7 @@ fun HomeScreen(
         when (state.selectedSubTab) {
             HomeSubTab.OVERVIEW -> HomeOverviewTab(
                 state = state,
-                nowElapsedMs = nowElapsedMs,
+                clock = viewModel.clock,
                 showOemTips = showOemTips,
                 onToggleOemTips = { showOemTips = !showOemTips },
                 onRestartService = viewModel::restartService,
@@ -254,7 +284,7 @@ fun HomeScreen(
 @Composable
 private fun HomeOverviewTab(
     state: HomeUiState,
-    nowElapsedMs: Long,
+    clock: MonotonicClock,
     showOemTips: Boolean,
     onToggleOemTips: () -> Unit,
     onRestartService: () -> Unit,
@@ -307,7 +337,7 @@ private fun HomeOverviewTab(
         item {
             QuickActionsCard(
                 restTimerState = state.restTimerState,
-                nowElapsedMs = nowElapsedMs,
+                clock = clock,
                 onStartWorkout = onStartWorkout,
                 onStartFocus = onStartFocus,
                 onAddTask = onAddTask,
@@ -532,7 +562,9 @@ private fun HomeAppsTab(
                             Text(
                                 text = app.label,
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             val subtitle = when {
                                 app.isEssential -> "Essential • always allowed"
@@ -546,10 +578,12 @@ private fun HomeAppsTab(
                             Text(
                                 text = subtitle,
                                 style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 color = when {
-                                    isStudy -> StatusHealthy
-                                    restricted != null -> MaterialTheme.colorScheme.primary
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    isStudy -> AriseTheme.colors.focusBlue
+                                    restricted != null -> AriseTheme.colors.warningRed
+                                    else -> AriseTheme.colors.secondaryGrey
                                 }
                             )
                         }
@@ -558,19 +592,37 @@ private fun HomeAppsTab(
                             Text(
                                 text = "PROTECTED",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
+                                color = AriseTheme.colors.secondaryGrey,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         } else {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(onClick = { onToggleStudy(app) }) {
-                                    Text(if (isStudy) "Unstudy" else "Study")
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                IconButton(
+                                    onClick = { onToggleStudy(app) },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_study),
+                                        contentDescription = if (isStudy) "Remove from study whitelist" else "Add to study whitelist",
+                                        tint = if (isStudy) AriseTheme.colors.focusBlue else AriseTheme.colors.inactiveGrey,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                                 if (!isStudy) {
                                     OutlinedButton(
                                         onClick = { onEditRestricted(app, restricted) },
-                                        shape = RoundedCornerShape(8.dp)
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                                     ) {
-                                        Text(if (restricted != null) "Edit" else "Restrict")
+                                        Text(
+                                            text = if (restricted != null) "Edit" else "Restrict",
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
                                     }
                                 }
                             }

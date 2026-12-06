@@ -19,11 +19,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.animateContentSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -43,8 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arise.app.domain.model.Goal
+import com.arise.app.ui.animation.gamification.ProgressRing
+import com.arise.app.ui.components.AnimatedProgressTrack
+import com.arise.app.ui.theme.AriseTheme
 import com.arise.app.ui.theme.StatusDanger
-import com.arise.app.ui.theme.StatusHealthy
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -181,13 +183,15 @@ private fun GoalCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val colors = AriseTheme.colors
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(
             1.dp,
-            if (goal.isCompleted) StatusHealthy else MaterialTheme.colorScheme.outline
-        )
+            if (goal.isCompleted) colors.xpViolet else MaterialTheme.colorScheme.outline
+        ),
+        modifier = Modifier.animateContentSize()
     ) {
         Column(
             modifier = Modifier
@@ -200,7 +204,7 @@ private fun GoalCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                     Text(
                         text = buildString {
                             append(goal.category.uppercase())
@@ -209,12 +213,20 @@ private fun GoalCard(
                             }
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (goal.isCompleted) StatusHealthy else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (goal.isCompleted) colors.xpViolet else colors.secondaryGrey
                     )
                     Text(
                         text = goal.title,
                         style = MaterialTheme.typography.titleMedium,
                         textDecoration = if (goal.isCompleted) TextDecoration.LineThrough else null
+                    )
+                }
+                if (goal.milestones.isNotEmpty()) {
+                    ProgressRing(
+                        progress = goal.progressFraction,
+                        label = "GOAL",
+                        size = 64.dp,
+                        ringColor = if (goal.isCompleted) colors.workoutLime else colors.xpViolet
                     )
                 }
                 Row {
@@ -232,13 +244,9 @@ private fun GoalCard(
             }
 
             if (goal.milestones.isNotEmpty()) {
-                LinearProgressIndicator(
-                    progress = { goal.progressFraction },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp),
-                    color = if (goal.isCompleted) StatusHealthy else MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                AnimatedProgressTrack(
+                    progress = goal.progressFraction,
+                    color = if (goal.isCompleted) colors.workoutLime else colors.xpViolet
                 )
                 Text(
                     text = "${goal.completedMilestonesCount} of ${goal.milestones.size} milestones completed (${(goal.progressFraction * 100).toInt()}%)",

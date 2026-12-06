@@ -9,6 +9,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.FrameLayout
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -61,6 +62,7 @@ class BlockOverlayManager @Inject constructor(
     private val payloadState = mutableStateOf<OverlayBlockPayload?>(null)
     private val overrideErrorState = mutableStateOf<String?>(null)
     private val isSubmittingOverrideState = mutableStateOf(false)
+    private val unlockedAppLabelState = mutableStateOf<String?>(null)
 
     fun show(payload: OverlayBlockPayload) {
         mainHandler.post {
@@ -74,6 +76,7 @@ class BlockOverlayManager @Inject constructor(
             }
             overrideErrorState.value = null
             isSubmittingOverrideState.value = false
+            unlockedAppLabelState.value = null
             removeInternal(clearPayload = false)
 
             val owner = OverlayLifecycleOwner()
@@ -102,7 +105,7 @@ class BlockOverlayManager @Inject constructor(
                 setViewTreeLifecycleOwner(owner)
                 setViewTreeSavedStateRegistryOwner(owner)
                 setContent {
-                    val isDark = preferencesRepository.config.value.isDarkTheme
+                    val isDark = preferencesRepository.config.collectAsState().value.isDarkTheme
                     val activePayload = payloadState.value ?: payload
                     AriseTheme(darkTheme = isDark) {
                         BlockScreenContent(
@@ -114,6 +117,11 @@ class BlockOverlayManager @Inject constructor(
                             overrideError = overrideErrorState.value,
                             isSubmittingOverride = isSubmittingOverrideState.value,
                             studyTaskLabel = activePayload.studyTaskLabel,
+                            unlockedAppLabel = unlockedAppLabelState.value,
+                            onUnlockAnimationFinished = {
+                                unlockedAppLabelState.value = null
+                                removeInternal(clearPayload = true)
+                            },
                             onStartWorkout = { openAriseTab(MainActivity.TAB_TRAIN) },
                             onStartFocus = { openAriseTab(MainActivity.TAB_FOCUS) },
                             onLeaveApp = { navigateHomeAndHide() },
@@ -190,7 +198,7 @@ class BlockOverlayManager @Inject constructor(
                     reason = reason
                 )) {
                     is OverrideGrantResult.Success -> {
-                        removeInternal(clearPayload = true)
+                        unlockedAppLabelState.value = appLabel
                     }
                     OverrideGrantResult.LimitReached -> {
                         overrideErrorState.value = "Daily override limit reached."
@@ -217,6 +225,7 @@ class BlockOverlayManager @Inject constructor(
             payloadState.value = null
             overrideErrorState.value = null
             isSubmittingOverrideState.value = false
+            unlockedAppLabelState.value = null
         }
 
         if (view != null) {

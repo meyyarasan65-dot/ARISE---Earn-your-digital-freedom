@@ -2,57 +2,126 @@ package com.arise.app.ui.theme
 
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-val AriseAccent = Color(0xFFE2B74B)
-val AriseAccentDark = Color(0xFF1A1405)
+val LimeDark = AriseColors.AriseLime
+val LimeOnDark = AriseColors.AriseOnLime
+val LimeLight = AriseColors.AriseLimeLight
 
-val DarkBackground = Color(0xFF0A0B0D)
-val DarkSurface = Color(0xFF121418)
-val DarkSurfaceElevated = Color(0xFF1A1D23)
-val DarkOnSurface = Color(0xFFF3F4F6)
-val DarkMuted = Color(0xFF9096A2)
-val DarkOutline = Color(0xFF262A33)
+val VioletDark = AriseColors.AriseViolet
+val VioletOnDark = AriseColors.AriseOnViolet
+val VioletLight = AriseColors.AriseVioletLight
 
-val LightBackground = Color(0xFFF7F7F5)
-val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceElevated = Color(0xFFEEEEEC)
-val LightOnSurface = Color(0xFF111317)
-val LightMuted = Color(0xFF636873)
-val LightOutline = Color(0xFFDCDDE2)
+val RedWarning = AriseColors.AriseRed
+val RedLightText = AriseColors.AriseRedLight
 
-val StatusHealthy = Color(0xFF4CAF7D)
-val StatusWarning = Color(0xFFE29D4B)
-val StatusDanger = Color(0xFFD95B5B)
+val BlueFocus = AriseColors.AriseBlue
+val BlueOnDark = AriseColors.AriseOnBlue
+val BlueLightText = AriseColors.AriseBlueLight
+
+val DarkBackground = AriseColors.AriseVoidBlack
+val DarkSurface = AriseColors.AriseCardDark
+val DarkSurfaceElevated = AriseColors.AriseCardElevatedDark
+val DarkOnSurface = AriseColors.AriseTextPrimaryDark
+val DarkGreySecondary = AriseColors.AriseGrey
+val DarkGreyInactive = Color(0xFF5C6372)
+val DarkOutline = AriseColors.AriseOutlineDark
+
+val LightBackground = AriseColors.AriseBackgroundLight
+val LightSurface = AriseColors.AriseCardLight
+val LightSurfaceElevated = AriseColors.AriseCardElevatedLight
+val LightOnSurface = AriseColors.AriseTextPrimaryLight
+val LightGreySecondary = AriseColors.AriseGreyLight
+val LightGreyInactive = Color(0xFF9AA3B2)
+val LightOutline = AriseColors.AriseOutlineLight
+
+// Backward-compatible semantic aliases used across screens
+val StatusHealthy = LimeDark
+val StatusWarning = RedWarning
+val StatusDanger = RedWarning
+
+@Immutable
+data class AriseSemanticColors(
+    val workoutLime: Color,
+    val onWorkoutLime: Color,
+    val xpViolet: Color,
+    val onXpViolet: Color,
+    val warningRed: Color,
+    val focusBlue: Color,
+    val focusBlueVibrant: Color,
+    val secondaryGrey: Color,
+    val inactiveGrey: Color
+)
+
+val DarkSemanticColors = AriseSemanticColors(
+    workoutLime = LimeDark,
+    onWorkoutLime = LimeOnDark,
+    xpViolet = VioletDark,
+    onXpViolet = VioletOnDark,
+    warningRed = RedWarning,
+    focusBlue = BlueFocus,
+    focusBlueVibrant = BlueFocus,
+    secondaryGrey = DarkGreySecondary,
+    inactiveGrey = DarkGreyInactive
+)
+
+val LightSemanticColors = AriseSemanticColors(
+    workoutLime = LimeLight,
+    onWorkoutLime = Color.White,
+    xpViolet = VioletLight,
+    onXpViolet = Color.White,
+    warningRed = RedLightText,
+    focusBlue = BlueLightText,
+    focusBlueVibrant = BlueFocus,
+    secondaryGrey = LightGreySecondary,
+    inactiveGrey = LightGreyInactive
+)
 
 val AriseDarkColorScheme = darkColorScheme(
-    primary = AriseAccent,
-    onPrimary = AriseAccentDark,
-    secondary = AriseAccent,
-    onSecondary = AriseAccentDark,
+    primary = LimeDark,
+    onPrimary = LimeOnDark,
+    primaryContainer = Color(0xFF223308),
+    onPrimaryContainer = LimeDark,
+    secondary = BlueFocus,
+    onSecondary = BlueOnDark,
+    secondaryContainer = Color(0xFF0A2B40),
+    onSecondaryContainer = BlueFocus,
+    tertiary = VioletDark,
+    onTertiary = VioletOnDark,
+    tertiaryContainer = Color(0xFF251542),
+    onTertiaryContainer = VioletDark,
     background = DarkBackground,
     onBackground = DarkOnSurface,
     surface = DarkSurface,
     onSurface = DarkOnSurface,
     surfaceVariant = DarkSurfaceElevated,
-    onSurfaceVariant = DarkMuted,
+    onSurfaceVariant = DarkGreySecondary,
     outline = DarkOutline,
-    error = StatusDanger,
+    error = RedWarning,
     onError = Color.White
 )
 
 val AriseLightColorScheme = lightColorScheme(
-    primary = Color(0xFFB58922),
+    primary = LimeLight,
     onPrimary = Color.White,
-    secondary = Color(0xFFB58922),
+    primaryContainer = Color(0xFFE7F6CE),
+    onPrimaryContainer = Color(0xFF254200),
+    secondary = BlueLightText,
     onSecondary = Color.White,
+    secondaryContainer = Color(0xFFDDF3FF),
+    onSecondaryContainer = Color(0xFF004B75),
+    tertiary = VioletLight,
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFEDE4FF),
+    onTertiaryContainer = Color(0xFF3E108C),
     background = LightBackground,
     onBackground = LightOnSurface,
     surface = LightSurface,
     onSurface = LightOnSurface,
     surfaceVariant = LightSurfaceElevated,
-    onSurfaceVariant = LightMuted,
+    onSurfaceVariant = LightGreySecondary,
     outline = LightOutline,
-    error = StatusDanger,
+    error = RedLightText,
     onError = Color.White
 )

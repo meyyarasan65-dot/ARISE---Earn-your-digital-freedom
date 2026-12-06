@@ -36,6 +36,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,10 +50,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arise.app.core.time.MonotonicClock
+import com.arise.app.domain.model.FocusSession
 import com.arise.app.domain.model.FocusSessionStatus
 import com.arise.app.domain.model.FocusTask
 import com.arise.app.domain.productivity.FocusRewardCalculator
 import com.arise.app.domain.wallet.CreditFormatters
+import com.arise.app.ui.animation.productivity.FocusCircularTimerRing
+import com.arise.app.ui.animation.productivity.FocusModeAnimation
+import com.arise.app.ui.theme.AriseTheme
+import com.arise.app.ui.theme.StatusDanger
+import com.arise.app.ui.theme.StatusWarning
 import com.arise.app.ui.theme.StatusDanger
 import com.arise.app.ui.theme.StatusHealthy
 import com.arise.app.ui.theme.StatusWarning
@@ -160,18 +168,13 @@ private fun FocusTimerTab(
     var showStudyAppsDialog by remember { mutableStateOf(false) }
     var showTaskPickerDialog by remember { mutableStateOf(false) }
     var showInterruptConfirm by remember { mutableStateOf(false) }
+    var showFocusActivation by remember { mutableStateOf(false) }
+    var activationMinutes by remember { mutableIntStateOf(25) }
+    var activationStudyMode by remember { mutableStateOf(false) }
 
     val activeBlockedSet = customStudyBlocked ?: state.restrictedPackageDefaults
 
     val running = state.runningSession
-    var nowElapsedMs by remember { mutableStateOf(viewModel.clock.elapsedRealtimeMs()) }
-    LaunchedEffect(running?.id, running?.endElapsedRealtimeMs) {
-        while (running != null) {
-            nowElapsedMs = viewModel.clock.elapsedRealtimeMs()
-            viewModel.reconcileIfExpired()
-            delay(250L)
-        }
-    }
 
     val effectiveMinutes = if (isCustomSelected) {
         (customMinutesText.toIntOrNull() ?: 30).coerceIn(1, 240)
@@ -183,11 +186,12 @@ private fun FocusTimerTab(
         settings = state.walletSettings
     )
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         item {
             DailyMissionsCard(
                 missions = state.missions,
@@ -197,54 +201,12 @@ private fun FocusTimerTab(
 
         if (running != null) {
             item {
-                val remainingSeconds = running.remainingSecondsAt(nowElapsedMs)
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = if (running.isStudyMode) "STUDY MODE ACTIVE" else "FOCUS SESSION",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = formatDurationMmSs(remainingSeconds),
-                            style = MaterialTheme.typography.displayLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        val subtitle = listOfNotNull(
-                            running.linkedTaskTitle,
-                            running.subjectTag.takeIf { it.isNotBlank() }
-                        ).joinToString(" • ").ifBlank { "Deep work" }
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (running.isStudyMode) {
-                            Text(
-                                text = "Blocking ${running.studyBlockedPackages.size} app(s) until completion",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = StatusWarning
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        OutlinedButton(
-                            onClick = { showInterruptConfirm = true },
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("End early (0 credits)", color = StatusDanger)
-                        }
-                    }
-                }
+                RunningFocusSessionCard(
+                    running = running,
+                    clock = viewModel.clock,
+                    onExpired = viewModel::reconcileIfExpired,
+                    onRequestInterrupt = { showInterruptConfirm = true }
+                )
             }
         } else {
             item {
@@ -308,7 +270,7 @@ private fun FocusTimerTab(
                         Text(
                             text = "Completion reward: +${CreditFormatters.formatSeconds(previewRewardSec)}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            color = AriseTheme.colors.focusBlue
                         )
 
                         OutlinedTextField(
@@ -391,6 +353,9 @@ private fun FocusTimerTab(
 
                         Button(
                             onClick = {
+                                activationMinutes = effectiveMinutes
+                                activationStudyMode = isStudyMode
+                                showFocusActivation = true
                                 viewModel.startFocus(
                                     durationMinutes = effectiveMinutes,
                                     linkedTask = selectedTask,
@@ -404,14 +369,15 @@ private fun FocusTimerTab(
                                 .height(52.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
+                                containerColor = AriseTheme.colors.focusBlue,
+                                contentColor = MaterialTheme.colorScheme.onSecondary
                             )
                         ) {
                             Text(
                                 text = if (isStudyMode) "Start study mode (${effectiveMinutes}m)"
                                 else "Start focus (${effectiveMinutes}m)",
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
                             )
                         }
                     }
@@ -488,6 +454,14 @@ private fun FocusTimerTab(
             }
         )
     }
+
+        FocusModeAnimation(
+            durationMinutes = activationMinutes,
+            isStudyMode = activationStudyMode,
+            visible = showFocusActivation,
+            onFinished = { showFocusActivation = false }
+        )
+    }
 }
 
 @Composable
@@ -535,6 +509,7 @@ private fun DailyMissionsCard(
 
 @Composable
 private fun MissionRow(label: String, done: Boolean) {
+    val colors = AriseTheme.colors
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -543,12 +518,17 @@ private fun MissionRow(label: String, done: Boolean) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (done) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (done) MaterialTheme.colorScheme.onSurface else colors.secondaryGrey,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 8.dp)
         )
         Text(
-            text = if (done) "DONE" else "PENDING",
+            text = if (done) "DONE" else "OPEN",
             style = MaterialTheme.typography.labelSmall,
-            color = if (done) StatusHealthy else StatusWarning
+            color = if (done) colors.workoutLime else colors.secondaryGrey,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -859,4 +839,85 @@ private fun formatHoursMinutes(totalSeconds: Int): String {
     val hours = totalMinutes / 60
     val mins = totalMinutes % 60
     return if (hours > 0) "${hours}h ${mins}m" else "${mins}m"
+}
+
+@Composable
+private fun RunningFocusSessionCard(
+    running: FocusSession,
+    clock: MonotonicClock,
+    onExpired: () -> Unit,
+    onRequestInterrupt: () -> Unit
+) {
+    val colors = AriseTheme.colors
+    var nowElapsedMs by remember(running.id) { mutableLongStateOf(clock.elapsedRealtimeMs()) }
+    LaunchedEffect(running.id, running.endElapsedRealtimeMs) {
+        var reconciled = false
+        while (!reconciled) {
+            val now = clock.elapsedRealtimeMs()
+            nowElapsedMs = now
+            if (running.remainingSecondsAt(now) <= 0) {
+                reconciled = true
+                onExpired()
+            } else {
+                delay(500L)
+            }
+        }
+    }
+
+    val remainingSeconds = running.remainingSecondsAt(nowElapsedMs)
+    val totalSeconds = running.targetDurationSeconds.coerceAtLeast(1)
+    val progress = 1f - (remainingSeconds.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
+
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, colors.focusBlue)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = if (running.isStudyMode) "STUDY MODE ACTIVE" else "FOCUS SESSION",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.focusBlue
+            )
+            FocusCircularTimerRing(
+                progress = progress,
+                size = 188.dp
+            ) {
+                Text(
+                    text = formatDurationMmSs(remainingSeconds),
+                    style = MaterialTheme.typography.displayLarge,
+                    color = colors.focusBlue
+                )
+            }
+            val subtitle = listOfNotNull(
+                running.linkedTaskTitle,
+                running.subjectTag.takeIf { it.isNotBlank() }
+            ).joinToString(" • ").ifBlank { "Deep work" }
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.secondaryGrey
+            )
+            if (running.isStudyMode) {
+                Text(
+                    text = "Blocking ${running.studyBlockedPackages.size} app(s) until completion",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.warningRed
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = onRequestInterrupt,
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text("End early (0 credits)", color = colors.warningRed, maxLines = 1, softWrap = false)
+            }
+        }
+    }
 }

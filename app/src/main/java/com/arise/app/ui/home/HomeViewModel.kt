@@ -29,10 +29,13 @@ import com.arise.app.domain.progress.DashboardProgressSummary
 import com.arise.app.service.enforcement.BlockerServiceController
 import com.arise.app.service.timer.RestTimerController
 import com.arise.app.service.timer.RestTimerState
+import com.arise.app.ui.animation.AnimationController
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -92,6 +95,7 @@ class HomeViewModel @Inject constructor(
     private val productivityRepository: ProductivityRepository,
     private val restTimerController: RestTimerController,
     private val serviceController: BlockerServiceController,
+    private val animationController: AnimationController,
     val permissionHelper: PermissionHelper,
     val clock: MonotonicClock
 ) : ViewModel() {
@@ -222,7 +226,9 @@ class HomeViewModel @Inject constructor(
             recentOverrides = enf.recentOverrides,
             oemGuidance = permissionHelper.oemBackgroundGuidance()
         )
-    }.stateIn(
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = HomeUiState(
@@ -335,8 +341,15 @@ class HomeViewModel @Inject constructor(
     }
 
     fun togglePriorityTaskCompleted(taskId: Long) {
+        val target = uiState.value.dashboard?.todayPriorities?.firstOrNull { it.id == taskId }
         viewModelScope.launch {
             productivityRepository.toggleTaskCompleted(taskId)
+            if (target != null && !target.isCompleted) {
+                animationController.triggerTaskComplete(
+                    taskTitle = target.title,
+                    rewardLabel = "+30 XP"
+                )
+            }
         }
     }
 

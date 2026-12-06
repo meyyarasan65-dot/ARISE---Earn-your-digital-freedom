@@ -5,12 +5,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,7 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -27,29 +30,39 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.arise.app.R
+import com.arise.app.core.time.MonotonicClock
 import com.arise.app.domain.model.NotificationPreferences
 import com.arise.app.domain.model.RestrictedApp
 import com.arise.app.domain.progress.DashboardProgressSummary
 import com.arise.app.domain.wallet.CreditFormatters
 import com.arise.app.service.timer.RestTimerState
 import com.arise.app.service.timer.RestTimerStatus
-import com.arise.app.ui.theme.StatusHealthy
-import com.arise.app.ui.theme.StatusWarning
+import com.arise.app.ui.components.AnimatedProgressTrack
+import com.arise.app.ui.components.AriseIconActionButton
+import com.arise.app.ui.theme.AriseTheme
 import com.arise.app.ui.train.formatDurationMmSs
+import kotlinx.coroutines.delay
 import java.util.Locale
 
 @Composable
 fun DashboardHeaderAndLevelCard(
     dashboard: DashboardProgressSummary
 ) {
+    val colors = AriseTheme.colors
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(14.dp),
@@ -59,62 +72,81 @@ fun DashboardHeaderAndLevelCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                     Text(
                         text = dashboard.greeting,
                         style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = dashboard.formattedDate,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.secondaryGrey
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = "LV. ${dashboard.xp.milestone.level} • ${dashboard.xp.milestone.title.uppercase()}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_trophy),
+                            contentDescription = null,
+                            tint = colors.xpViolet,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "LV. ${dashboard.xp.milestone.level} • ${dashboard.xp.milestone.title.uppercase()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.xpViolet,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                     Text(
                         text = "${dashboard.xp.totalXp} XP",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = colors.xpViolet,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
 
-            LinearProgressIndicator(
-                progress = { dashboard.xp.progressFraction },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            AnimatedProgressTrack(
+                progress = dashboard.xp.progressFraction,
+                color = colors.xpViolet
             )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Today: +${dashboard.xp.todayTotalXp} XP (Workout +${dashboard.xp.todayWorkoutXp} XP)",
+                    text = "Today: +${dashboard.xp.todayTotalXp} XP (Workout +${dashboard.xp.todayWorkoutXp})",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colors.secondaryGrey,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 dashboard.xp.milestone.nextLevelXp?.let { nextXp ->
                     Text(
-                        text = "${(nextXp - dashboard.xp.totalXp).coerceAtLeast(0)} XP to next",
+                        text = "${(nextXp - dashboard.xp.totalXp).coerceAtLeast(0)} to next",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.xpViolet,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -122,12 +154,14 @@ fun DashboardHeaderAndLevelCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DailyScoreAndStatsCard(
     dashboard: DashboardProgressSummary,
     balanceSeconds: Int,
     onToggleSleepDone: () -> Unit
 ) {
+    val colors = AriseTheme.colors
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(14.dp),
@@ -148,72 +182,115 @@ fun DailyScoreAndStatsCard(
                     Text(
                         text = "DAILY SCORE",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.secondaryGrey
                     )
                     Text(
                         text = "${dashboard.todayScore.totalScore}/100",
                         style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        color = colors.workoutLime,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = "7d avg ${dashboard.weeklyAverageScore} • 30d avg ${dashboard.monthlyAverageScore}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.secondaryGrey,
+                        maxLines = 1,
+                        softWrap = false
                     )
                     Text(
                         text = "Streak: ${dashboard.streakDays} day(s)",
                         style = MaterialTheme.typography.titleMedium,
-                        color = StatusHealthy
+                        color = colors.xpViolet,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
+
+            AnimatedProgressTrack(
+                progress = dashboard.todayScore.totalScore / 100f,
+                color = colors.workoutLime
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                ScorePillar("Workout", dashboard.todayScore.workoutOrRestPoints)
-                ScorePillar("Focus", dashboard.todayScore.focusOrStudyPoints)
-                ScorePillar("Priorities", dashboard.todayScore.threePrioritiesPoints)
-                ScorePillar("Sleep", dashboard.todayScore.sleepRoutinePoints)
+                ScorePillar(
+                    label = "Workout",
+                    points = dashboard.todayScore.workoutOrRestPoints,
+                    activeColor = colors.workoutLime
+                )
+                ScorePillar(
+                    label = "Focus",
+                    points = dashboard.todayScore.focusOrStudyPoints,
+                    activeColor = colors.focusBlue
+                )
+                ScorePillar(
+                    label = "Priorities",
+                    points = dashboard.todayScore.threePrioritiesPoints,
+                    activeColor = colors.xpViolet
+                )
+                ScorePillar(
+                    label = "Sleep",
+                    points = dashboard.todayScore.sleepRoutinePoints,
+                    activeColor = colors.workoutLime
+                )
             }
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "Workout ${formatDurationMmSs(dashboard.todayWorkoutDurationSeconds)} • Focus ${dashboard.todayFocusSeconds / 60}m • Bal ${CreditFormatters.formatSeconds(balanceSeconds)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedButton(
-                    onClick = onToggleSleepDone,
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(if (dashboard.sleepRoutineDoneToday) "Sleep ✓" else "Sleep +25")
+                Column(modifier = Modifier.align(Alignment.CenterVertically)) {
+                    Text(
+                        text = "Workout ${formatDurationMmSs(dashboard.todayWorkoutDurationSeconds)} • Focus ${dashboard.todayFocusSeconds / 60}m",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.secondaryGrey
+                    )
+                    Text(
+                        text = "Balance: ${CreditFormatters.formatSeconds(balanceSeconds)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (balanceSeconds <= 0) colors.warningRed else colors.workoutLime
+                    )
                 }
+                AriseIconActionButton(
+                    label = if (dashboard.sleepRoutineDoneToday) "Sleep ✓" else "Sleep +25",
+                    onClick = onToggleSleepDone,
+                    iconRes = R.drawable.ic_sleep,
+                    filled = dashboard.sleepRoutineDoneToday,
+                    accentColor = if (dashboard.sleepRoutineDoneToday) colors.workoutLime else null
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ScorePillar(label: String, points: Int) {
+private fun ScorePillar(
+    label: String,
+    points: Int,
+    activeColor: Color
+) {
+    val colors = AriseTheme.colors
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = label.uppercase(),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = colors.secondaryGrey,
+            maxLines = 1,
+            softWrap = false
         )
         Text(
             text = "$points/25",
             style = MaterialTheme.typography.titleMedium,
-            color = if (points == 25) StatusHealthy else MaterialTheme.colorScheme.onSurface
+            color = if (points == 25) activeColor else colors.inactiveGrey,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -282,15 +359,25 @@ fun MissionsAndPrioritiesCard(
 
 @Composable
 private fun DashboardMissionLine(label: String, done: Boolean) {
+    val colors = AriseTheme.colors
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 8.dp)
+        )
         Text(
             text = if (done) "DONE" else "OPEN",
             style = MaterialTheme.typography.labelSmall,
-            color = if (done) StatusHealthy else StatusWarning
+            color = if (done) colors.workoutLime else colors.secondaryGrey,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -311,10 +398,11 @@ fun AllowanceAndAppCapsCard(
         0f
     }
 
+    val colors = AriseTheme.colors
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = BorderStroke(1.dp, if (fraction >= 0.9f) colors.warningRed else MaterialTheme.colorScheme.outline)
     ) {
         Column(
             modifier = Modifier
@@ -324,23 +412,22 @@ fun AllowanceAndAppCapsCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Allowance usage", style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = "Overrides $overridesUsed/$overrideLimit",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colors.secondaryGrey,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
-            LinearProgressIndicator(
-                progress = { fraction },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp),
-                color = if (fraction >= 0.9f) StatusWarning else MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            AnimatedProgressTrack(
+                progress = fraction,
+                color = if (fraction >= 0.9f) colors.warningRed else colors.workoutLime
             )
 
             Text(
@@ -373,7 +460,7 @@ fun AllowanceAndAppCapsCard(
 @Composable
 fun QuickActionsCard(
     restTimerState: RestTimerState,
-    nowElapsedMs: Long,
+    clock: MonotonicClock,
     onStartWorkout: () -> Unit,
     onStartFocus: () -> Unit,
     onAddTask: () -> Unit,
@@ -386,6 +473,7 @@ fun QuickActionsCard(
     onOpenGoals: () -> Unit,
     onOpenAnalytics: () -> Unit
 ) {
+    val colors = AriseTheme.colors
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(12.dp),
@@ -400,56 +488,107 @@ fun QuickActionsCard(
             Text("Quick actions", style = MaterialTheme.typography.titleMedium)
 
             if (restTimerState.status == RestTimerStatus.RUNNING) {
-                val rem = restTimerState.remainingSecondsAt(nowElapsedMs)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Rest timer active: ${formatDurationMmSs(rem)}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    TextButton(onClick = onSkipRestTimer) { Text("Stop") }
-                }
+                RestTimerBanner(
+                    restTimerState = restTimerState,
+                    clock = clock,
+                    onSkipRestTimer = onSkipRestTimer
+                )
             }
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(onClick = onStartWorkout, shape = RoundedCornerShape(10.dp)) {
-                    Text("Start workout")
-                }
-                OutlinedButton(onClick = onStartFocus, shape = RoundedCornerShape(10.dp)) {
-                    Text("Start focus")
-                }
-                OutlinedButton(onClick = onAddTask, shape = RoundedCornerShape(10.dp)) {
-                    Text("Add task")
-                }
-                OutlinedButton(onClick = onOpenWallet, shape = RoundedCornerShape(10.dp)) {
-                    Text("Open wallet")
-                }
-                OutlinedButton(onClick = onStartRestTimer, shape = RoundedCornerShape(10.dp)) {
-                    Text("Start rest timer")
-                }
-                OutlinedButton(onClick = onWriteReflection, shape = RoundedCornerShape(10.dp)) {
-                    Text("Write reflection")
-                }
-                OutlinedButton(onClick = onOpenJournal, shape = RoundedCornerShape(10.dp)) {
-                    Text("View journal")
-                }
-                OutlinedButton(onClick = onOpenSleepRoutine, shape = RoundedCornerShape(10.dp)) {
-                    Text("Sleep routine")
-                }
-                OutlinedButton(onClick = onOpenGoals, shape = RoundedCornerShape(10.dp)) {
-                    Text("Goals")
-                }
-                OutlinedButton(onClick = onOpenAnalytics, shape = RoundedCornerShape(10.dp)) {
-                    Text("Analytics")
-                }
+                AriseIconActionButton(
+                    label = "Workout",
+                    iconRes = R.drawable.ic_nav_train,
+                    filled = true,
+                    accentColor = colors.workoutLime,
+                    onClick = onStartWorkout
+                )
+                AriseIconActionButton(
+                    label = "Focus",
+                    iconRes = R.drawable.ic_nav_focus,
+                    accentColor = colors.focusBlue,
+                    onClick = onStartFocus
+                )
+                AriseIconActionButton(
+                    label = "Add task",
+                    iconRes = R.drawable.ic_goals,
+                    onClick = onAddTask
+                )
+                AriseIconActionButton(
+                    label = "Wallet",
+                    iconRes = R.drawable.ic_nav_wallet,
+                    onClick = onOpenWallet
+                )
+                AriseIconActionButton(
+                    label = "Rest timer",
+                    onClick = onStartRestTimer
+                )
+                AriseIconActionButton(
+                    label = "Reflect",
+                    iconRes = R.drawable.ic_journal,
+                    onClick = onWriteReflection
+                )
+                AriseIconActionButton(
+                    label = "Journal",
+                    iconRes = R.drawable.ic_journal,
+                    accentColor = colors.xpViolet,
+                    onClick = onOpenJournal
+                )
+                AriseIconActionButton(
+                    label = "Sleep",
+                    iconRes = R.drawable.ic_sleep,
+                    accentColor = colors.xpViolet,
+                    onClick = onOpenSleepRoutine
+                )
+                AriseIconActionButton(
+                    label = "Goals",
+                    iconRes = R.drawable.ic_goals,
+                    accentColor = colors.xpViolet,
+                    onClick = onOpenGoals
+                )
+                AriseIconActionButton(
+                    label = "Analytics",
+                    iconRes = R.drawable.ic_analytics,
+                    accentColor = colors.focusBlue,
+                    onClick = onOpenAnalytics
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun RestTimerBanner(
+    restTimerState: RestTimerState,
+    clock: MonotonicClock,
+    onSkipRestTimer: () -> Unit
+) {
+    var nowElapsedMs by remember { mutableLongStateOf(clock.elapsedRealtimeMs()) }
+    LaunchedEffect(restTimerState.status, restTimerState.endElapsedRealtimeMs) {
+        while (restTimerState.status == RestTimerStatus.RUNNING) {
+            nowElapsedMs = clock.elapsedRealtimeMs()
+            delay(500L)
+        }
+    }
+    val rem = restTimerState.remainingSecondsAt(nowElapsedMs)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Rest timer active: ${formatDurationMmSs(rem)}",
+            style = MaterialTheme.typography.bodyLarge,
+            color = AriseTheme.colors.workoutLime,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        TextButton(onClick = onSkipRestTimer) {
+            Text("Stop", maxLines = 1, softWrap = false)
         }
     }
 }

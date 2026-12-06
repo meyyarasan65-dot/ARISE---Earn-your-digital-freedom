@@ -45,13 +45,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arise.app.BuildConfig
+import com.arise.app.R
 import com.arise.app.domain.model.InstalledAppInfo
 import com.arise.app.domain.model.NotificationPreferences
 import com.arise.app.domain.wallet.CreditFormatters
 import com.arise.app.ui.components.AppIconImage
+import com.arise.app.ui.components.AriseIconActionButton
 import com.arise.app.ui.focus.FocusRatesDialog
 import com.arise.app.ui.home.NotificationSettingsDialog
 import com.arise.app.ui.navigation.AriseTab
+import com.arise.app.ui.theme.AriseTheme
 import com.arise.app.ui.theme.StatusDanger
 import com.arise.app.ui.theme.StatusHealthy
 import com.arise.app.ui.wallet.ConversionRatesDialog
@@ -66,6 +70,7 @@ fun MoreScreen(
     onOpenSleepRoutine: () -> Unit = {},
     onOpenGoals: () -> Unit = {},
     onOpenAnalytics: () -> Unit = {},
+    onOpenAnimationGallery: () -> Unit = {},
     viewModel: MoreViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -113,40 +118,38 @@ fun MoreScreen(
         }
 
         item {
+            val colors = AriseTheme.colors
             SettingsCard(title = "JOURNAL, HABITS, GOALS & ANALYTICS") {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
-                        onClick = onOpenJournal,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Reflections")
-                    }
-                    OutlinedButton(
-                        onClick = onOpenSleepRoutine,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Sleep routine")
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onOpenGoals,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Goals")
-                    }
-                    OutlinedButton(
-                        onClick = onOpenAnalytics,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Analytics")
-                    }
+                    AriseIconActionButton(
+                        label = "Reflections",
+                        iconRes = R.drawable.ic_journal,
+                        filled = true,
+                        accentColor = colors.xpViolet,
+                        onClick = onOpenJournal
+                    )
+                    AriseIconActionButton(
+                        label = "Sleep routine",
+                        iconRes = R.drawable.ic_sleep,
+                        accentColor = colors.xpViolet,
+                        onClick = onOpenSleepRoutine
+                    )
+                    AriseIconActionButton(
+                        label = "Goals",
+                        iconRes = R.drawable.ic_goals,
+                        accentColor = colors.xpViolet,
+                        onClick = onOpenGoals
+                    )
+                    AriseIconActionButton(
+                        label = "Analytics",
+                        iconRes = R.drawable.ic_analytics,
+                        accentColor = colors.focusBlue,
+                        onClick = onOpenAnalytics
+                    )
                 }
             }
         }
@@ -265,24 +268,23 @@ fun MoreScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
-                        onClick = { showExerciseRatesDialog = true },
+                    AriseIconActionButton(
+                        label = "Exercise rates",
+                        iconRes = R.drawable.ic_nav_train,
+                        filled = true,
                         enabled = state.exercises.isNotEmpty(),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Exercise rates")
-                    }
+                        onClick = { showExerciseRatesDialog = true }
+                    )
                     if (state.exercises.isEmpty()) {
-                        OutlinedButton(
-                            onClick = viewModel::restoreStarterExercises,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Load starters")
-                        }
+                        AriseIconActionButton(
+                            label = "Load starters",
+                            onClick = viewModel::restoreStarterExercises
+                        )
                     }
                 }
             }
@@ -312,22 +314,23 @@ fun MoreScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
-                        onClick = { showWalletRulesDialog = true },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Caps & expiry")
-                    }
-                    OutlinedButton(
-                        onClick = { showFocusRatesDialog = true },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Focus rates")
-                    }
+                    AriseIconActionButton(
+                        label = "Caps & expiry",
+                        iconRes = R.drawable.ic_nav_wallet,
+                        filled = true,
+                        onClick = { showWalletRulesDialog = true }
+                    )
+                    AriseIconActionButton(
+                        label = "Focus rates",
+                        iconRes = R.drawable.ic_nav_focus,
+                        accentColor = AriseTheme.colors.focusBlue,
+                        onClick = { showFocusRatesDialog = true }
+                    )
                 }
             }
         }
@@ -343,28 +346,29 @@ fun MoreScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
+                    AriseIconActionButton(
+                        label = "Restricted apps",
+                        iconRes = R.drawable.ic_shield,
+                        filled = true,
                         onClick = {
                             viewModel.refreshInstalledApps()
                             showRestrictedAppsDialog = true
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Restricted apps")
-                    }
-                    OutlinedButton(
+                        }
+                    )
+                    AriseIconActionButton(
+                        label = "Study whitelist",
+                        iconRes = R.drawable.ic_study,
+                        accentColor = AriseTheme.colors.focusBlue,
                         onClick = {
                             viewModel.refreshInstalledApps()
                             showWhitelistDialog = true
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Study whitelist")
-                    }
+                        }
+                    )
                 }
                 TextButton(onClick = { onNavigateToTab(AriseTab.HOME) }) {
                     Text("Manage per-app categories & caps on Home -> Apps")
@@ -414,28 +418,26 @@ fun MoreScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
-                            onClick = { exportLauncher.launch(viewModel.suggestedBackupFileName()) },
+                        AriseIconActionButton(
+                            label = "Export JSON",
+                            filled = true,
                             enabled = !state.isBusy,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Export JSON")
-                        }
-                        OutlinedButton(
+                            onClick = { exportLauncher.launch(viewModel.suggestedBackupFileName()) }
+                        )
+                        AriseIconActionButton(
+                            label = "Import JSON",
+                            enabled = !state.isBusy,
                             onClick = {
                                 importLauncher.launch(
                                     arrayOf("application/json", "text/plain", "*/*")
                                 )
-                            },
-                            enabled = !state.isBusy,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Import JSON")
-                        }
+                            }
+                        )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     Text(
@@ -452,6 +454,24 @@ fun MoreScreen(
                     ) {
                         Text("Delete all personal data")
                     }
+                }
+            }
+        }
+
+        if (BuildConfig.DEBUG) {
+            item {
+                SettingsCard(title = "DEVELOPER MOTION TOOLS") {
+                    Text(
+                        text = "Inspect and test every event-driven animation in isolation.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    AriseIconActionButton(
+                        label = "Animation Gallery",
+                        iconRes = R.drawable.ic_trophy,
+                        accentColor = AriseTheme.colors.xpViolet,
+                        onClick = onOpenAnimationGallery
+                    )
                 }
             }
         }

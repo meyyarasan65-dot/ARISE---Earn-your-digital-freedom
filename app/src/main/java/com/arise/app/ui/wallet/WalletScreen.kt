@@ -3,6 +3,8 @@ package com.arise.app.ui.wallet
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,6 +48,9 @@ import com.arise.app.domain.model.ExerciseTrackingType
 import com.arise.app.domain.model.ExpirationMode
 import com.arise.app.domain.model.WalletSettings
 import com.arise.app.domain.wallet.CreditFormatters
+import com.arise.app.R
+import com.arise.app.ui.components.AriseIconActionButton
+import com.arise.app.ui.theme.AriseTheme
 import com.arise.app.ui.theme.StatusDanger
 import com.arise.app.ui.theme.StatusHealthy
 import java.time.Instant
@@ -53,6 +58,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WalletScreen(
     viewModel: WalletViewModel = hiltViewModel()
@@ -103,7 +109,7 @@ fun WalletScreen(
                     Text(
                         text = CreditFormatters.formatSeconds(state.balanceSeconds),
                         style = MaterialTheme.typography.displayLarge,
-                        color = if (state.balanceSeconds < 0) StatusDanger else MaterialTheme.colorScheme.primary
+                        color = if (state.balanceSeconds <= 0) AriseTheme.colors.warningRed else AriseTheme.colors.workoutLime
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(
@@ -114,24 +120,24 @@ fun WalletScreen(
                             Text(
                                 text = "EARNED TODAY",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = AriseTheme.colors.secondaryGrey
                             )
                             Text(
                                 text = CreditFormatters.formatSeconds(state.earnedTodaySeconds),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = StatusHealthy
+                                color = AriseTheme.colors.workoutLime
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
                                 text = "SPENT TODAY",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = AriseTheme.colors.secondaryGrey
                             )
                             Text(
                                 text = CreditFormatters.formatSeconds(state.spentTodaySeconds),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = if (state.spentTodaySeconds > 0) AriseTheme.colors.warningRed else MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -175,24 +181,21 @@ fun WalletScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedButton(
-                            onClick = { showRulesDialog = true },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("Edit caps & expiry")
-                        }
-                        OutlinedButton(
-                            onClick = { showRatesDialog = true },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("Conversion rates")
-                        }
+                        AriseIconActionButton(
+                            label = "Caps & expiry",
+                            iconRes = R.drawable.ic_nav_wallet,
+                            onClick = { showRulesDialog = true }
+                        )
+                        AriseIconActionButton(
+                            label = "Exercise rates",
+                            iconRes = R.drawable.ic_nav_train,
+                            onClick = { showRatesDialog = true }
+                        )
                     }
                 }
             }

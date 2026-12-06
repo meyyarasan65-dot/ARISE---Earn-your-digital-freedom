@@ -19,6 +19,7 @@ import com.arise.app.domain.productivity.FocusRewardResult
 import com.arise.app.domain.productivity.FocusStatsCalculator
 import com.arise.app.domain.productivity.FocusStatsSummary
 import com.arise.app.service.enforcement.BlockerServiceController
+import com.arise.app.ui.animation.AnimationController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -61,6 +62,7 @@ class FocusViewModel @Inject constructor(
     private val enforcementRepository: EnforcementRepository,
     private val installedAppsRepository: InstalledAppsRepository,
     private val serviceController: BlockerServiceController,
+    private val animationController: AnimationController,
     val clock: MonotonicClock
 ) : ViewModel() {
 
@@ -138,10 +140,32 @@ class FocusViewModel @Inject constructor(
         initialValue = FocusUiState()
     )
 
+    private var lastCelebratedFocusSessionId: Long = -1L
+
     init {
         viewModelScope.launch {
             productivityRepository.reconcileActiveFocusIfExpired()
             installableAppsFlow.value = installedAppsRepository.getLaunchableApps()
+        }
+        viewModelScope.launch {
+            productivityRepository.lastCompletedReward.collect { reward ->
+                if (reward != null && !reward.alreadyCredited && reward.sessionId != lastCelebratedFocusSessionId) {
+                    lastCelebratedFocusSessionId = reward.sessionId
+                    if (reward.creditedSeconds >= 60) {
+                        val newBalMin = reward.newBalanceSeconds / 60
+                        val earnedMin = reward.creditedSeconds / 60
+                        val prevBalSec = reward.newBalanceSeconds - reward.creditedSeconds
+                        animationController.triggerCreditsEarned(
+                            minutesEarned = earnedMin,
+                            previousBalanceMinutes = prevBalSec / 60,
+                            newBalanceMinutes = newBalMin
+                        )
+                        if (prevBalSec <= 0 && reward.newBalanceSeconds > 0) {
+                            animationController.triggerAppUnlocked("Restricted Apps")
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -233,8 +257,15 @@ class FocusViewModel @Inject constructor(
     }
 
     fun toggleTaskCompleted(taskId: Long) {
+        val targetTask = uiState.value.tasks.firstOrNull { it.id == taskId }
         viewModelScope.launch {
             productivityRepository.toggleTaskCompleted(taskId)
+            if (targetTask != null && !targetTask.isCompleted) {
+                animationController.triggerTaskComplete(
+                    taskTitle = targetTask.title,
+                    rewardLabel = if (!targetTask.priorityForDate.isNullOrBlank()) "+30 XP" else "Done"
+                )
+            }
         }
     }
 

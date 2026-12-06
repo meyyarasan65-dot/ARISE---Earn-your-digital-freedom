@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -31,10 +30,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arise.app.domain.analytics.AnalyticsSnapshot
 import com.arise.app.domain.wallet.CreditFormatters
+import com.arise.app.ui.components.AnimatedProgressTrack
 import com.arise.app.ui.components.AppIconImage
-import com.arise.app.ui.theme.StatusDanger
-import com.arise.app.ui.theme.StatusHealthy
-import com.arise.app.ui.theme.StatusWarning
+import com.arise.app.ui.theme.AriseTheme
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -137,13 +135,9 @@ private fun WorkoutsAnalyticsCard(snapshot: AnalyticsSnapshot) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp),
-                    color = StatusHealthy,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                AnimatedProgressTrack(
+                    progress = fraction,
+                    color = AriseTheme.colors.workoutLime
                 )
             }
         }
@@ -159,7 +153,7 @@ private fun FocusHoursAnalyticsCard(snapshot: AnalyticsSnapshot) {
         Text(
             text = String.format(Locale.US, "%.1f hours (%d min)", hours, snapshot.totalFocusSecondsInWindow / 60),
             style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.primary
+            color = AriseTheme.colors.focusBlue
         )
         if (snapshot.focusBySubject.isEmpty()) {
             Text(
@@ -182,13 +176,9 @@ private fun FocusHoursAnalyticsCard(snapshot: AnalyticsSnapshot) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    LinearProgressIndicator(
-                        progress = { fraction },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    AnimatedProgressTrack(
+                        progress = fraction,
+                        color = AriseTheme.colors.focusBlue
                     )
                 }
             }
@@ -202,6 +192,7 @@ private fun CreditsAnalyticsCard(snapshot: AnalyticsSnapshot) {
         .coerceAtLeast(1)
     val recentPoints = snapshot.dailyCredits.takeLast(7)
 
+    val colors = AriseTheme.colors
     AnalyticsCard(title = "CREDITS EARNED VS SPENT (${snapshot.windowDays}D)") {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -210,23 +201,23 @@ private fun CreditsAnalyticsCard(snapshot: AnalyticsSnapshot) {
             AnalyticsMetric(
                 "Earned",
                 CreditFormatters.formatSeconds(snapshot.totalCreditsEarnedSeconds),
-                StatusHealthy
+                colors.workoutLime
             )
             AnalyticsMetric(
                 "Spent",
                 CreditFormatters.formatSeconds(snapshot.totalCreditsSpentSeconds),
-                StatusWarning
+                colors.focusBlue
             )
             AnalyticsMetric(
                 "Expired",
                 CreditFormatters.formatSeconds(snapshot.totalCreditsExpiredSeconds),
-                StatusDanger
+                colors.warningRed
             )
         }
         Text(
-            text = "Recent 7 days (green = earned, amber = spent)",
+            text = "Recent 7 days (lime = earned, red = spent)",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = colors.secondaryGrey
         )
         recentPoints.forEach { pt ->
             val earnedFraction = (pt.earnedSeconds.toFloat() / maxDay.toFloat()).coerceIn(0f, 1f)
@@ -240,28 +231,22 @@ private fun CreditsAnalyticsCard(snapshot: AnalyticsSnapshot) {
                     Text(
                         text = "+${pt.earnedSeconds / 60}m / -${pt.spentSeconds / 60}m",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.secondaryGrey
                     )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    LinearProgressIndicator(
-                        progress = { earnedFraction },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(5.dp),
-                        color = StatusHealthy,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    AnimatedProgressTrack(
+                        progress = earnedFraction,
+                        color = colors.workoutLime,
+                        modifier = Modifier.weight(1f)
                     )
-                    LinearProgressIndicator(
-                        progress = { spentFraction },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(5.dp),
-                        color = StatusWarning,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    AnimatedProgressTrack(
+                        progress = spentFraction,
+                        color = colors.warningRed,
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
@@ -326,9 +311,9 @@ private fun DailyScoreTrendCard(snapshot: AnalyticsSnapshot) {
             visibleDays.forEach { day ->
                 val barHeightDp = (day.totalScore.coerceIn(0, 100) * 0.64f).dp.coerceAtLeast(4.dp)
                 val barColor = when {
-                    day.totalScore >= 75 -> StatusHealthy
-                    day.totalScore >= 50 -> StatusWarning
-                    else -> MaterialTheme.colorScheme.outline
+                    day.totalScore >= 75 -> AriseTheme.colors.workoutLime
+                    day.totalScore >= 50 -> AriseTheme.colors.focusBlue
+                    else -> AriseTheme.colors.inactiveGrey
                 }
                 Column(
                     modifier = Modifier.weight(1f),
